@@ -39,6 +39,7 @@ interface SettingsModalProps {
   onSelectViewport: (mode: ViewportMode) => void;
   onToggleMobileOrientation: () => void;
   onToggleTabletOrientation: () => void;
+  showResetSampleButton?: boolean;
   onResetDefaultCases: () => void;
   onClose: () => void;
 }
@@ -67,6 +68,7 @@ export function SettingsModal({
   onSelectViewport,
   onToggleMobileOrientation,
   onToggleTabletOrientation,
+  showResetSampleButton = false,
   onResetDefaultCases,
   onClose
 }: SettingsModalProps) {
@@ -334,17 +336,19 @@ export function SettingsModal({
                   {cloudReady ? 'Supabase 雲端同步中' : '本機暫存模式'}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onResetDefaultCases();
-                  onClose();
-                }}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center gap-1.5 transition"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>還原預設示範資料庫</span>
-              </button>
+              {showResetSampleButton && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetDefaultCases();
+                    onClose();
+                  }}
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center gap-1.5 transition"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>還原預設示範資料庫</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

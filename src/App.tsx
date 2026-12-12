@@ -291,6 +291,7 @@ export default function App() {
       }}
       onToggleMobileOrientation={viewport.toggleMobileOrientation}
       onToggleTabletOrientation={viewport.toggleTabletOrientation}
+      showResetSampleButton={airCases.showSampleCases}
       onResetDefaultCases={() => {
         airCases.resetToDefaultCases();
         showToast('🔄 已還原預設示範資料庫');
@@ -475,16 +476,36 @@ export default function App() {
               <main className="flex-1 h-full overflow-y-auto snap-y snap-mandatory p-3 sm:p-4 bg-slate-100">
                 {airCases.filteredAndSortedCases.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200 p-8 text-center">
-                    <p className="text-slate-700 font-bold text-sm sm:text-base">
-                      此篩選條件下尚無對應實測紀錄
-                    </p>
-                    <button
-                      type="button"
-                      onClick={airCases.resetFilters}
-                      className="mt-3 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold"
-                    >
-                      顯示全部實測案例
-                    </button>
+                    {airCases.cases.length === 0 ? (
+                      <>
+                        <p className="text-slate-800 font-black text-sm sm:text-base">
+                          目前尚無實測見證紀錄
+                        </p>
+                        <p className="mt-1.5 text-xs text-slate-500 max-w-xs">
+                          點擊右上角功能選單或下方按鈕，即可新增第一筆現場實測數據。
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleClickAdd}
+                          className="mt-4 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition"
+                        >
+                          ＋ 新增實測回報
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-slate-700 font-bold text-sm sm:text-base">
+                          此篩選條件下尚無對應實測紀錄
+                        </p>
+                        <button
+                          type="button"
+                          onClick={airCases.resetFilters}
+                          className="mt-3 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                        >
+                          顯示全部實測案例
+                        </button>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <div className="h-full flex flex-col gap-4 max-w-6xl mx-auto">

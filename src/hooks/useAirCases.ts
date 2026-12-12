@@ -18,24 +18,40 @@ import {
   formatLocation
 } from '../utils/caseHelpers';
 
+/** 暫時隱藏所有示範假資料；若日後要恢復顯示改回 true 即可 */
+export const SHOW_SAMPLE_CASES = false;
+
+const SAMPLE_CASE_IDS = new Set(INITIAL_CASES.map((item) => item.id));
+
+const isSampleCase = (item: AirPurifierCase): boolean =>
+  Boolean(item.isDefaultSample || SAMPLE_CASE_IDS.has(item.id));
+
+const filterVisibleCases = (list: AirPurifierCase[]): AirPurifierCase[] =>
+  SHOW_SAMPLE_CASES ? list : list.filter((item) => !isSampleCase(item));
+
 const loadStoredCases = (): AirPurifierCase[] => {
-  if (typeof window === 'undefined') return INITIAL_CASES;
+  if (typeof window === 'undefined') {
+    return SHOW_SAMPLE_CASES ? INITIAL_CASES : [];
+  }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_CASES;
+    if (!raw) return SHOW_SAMPLE_CASES ? INITIAL_CASES : [];
     const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed as AirPurifierCase[];
+    if (Array.isArray(parsed)) {
+      return filterVisibleCases(parsed as AirPurifierCase[]);
     }
   } catch {
     // 忽略損壞的 localStorage 資料並回退至預設資料庫
   }
-  return INITIAL_CASES;
+  return SHOW_SAMPLE_CASES ? INITIAL_CASES : [];
 };
 
 const mergeCloudAndSampleCases = (
   cloudCases: AirPurifierCase[]
 ): AirPurifierCase[] => {
+  if (!SHOW_SAMPLE_CASES) {
+    return filterVisibleCases(cloudCases);
+  }
   const seenIds = new Set(cloudCases.map((c) => c.id));
   const remainingSamples = INITIAL_CASES.filter((s) => !seenIds.has(s.id));
   return [...cloudCases, ...remainingSamples];
@@ -108,7 +124,7 @@ export function useAirCases() {
   );
 
   const resetToDefaultCases = useCallback(() => {
-    setCases(INITIAL_CASES);
+    setCases(SHOW_SAMPLE_CASES ? INITIAL_CASES : []);
     setSelectedLocation('全部地區');
     setActivePill('all');
   }, []);
@@ -215,6 +231,7 @@ export function useAirCases() {
   return {
     cases,
     cloudReady,
+    showSampleCases: SHOW_SAMPLE_CASES,
     selectedLocation,
     setSelectedLocation,
     activePill,
