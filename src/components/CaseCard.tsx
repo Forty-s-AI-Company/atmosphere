@@ -1,0 +1,294 @@
+import {
+  AlertTriangle,
+  ArrowRight,
+  MapPin,
+  ShieldCheck,
+  Trash2,
+  ZoomIn
+} from 'lucide-react';
+import { AIR_QUALITY_THRESHOLDS } from '../constants/airQuality';
+import type { AirPurifierCase } from '../types/case';
+import { deriveCaseSummary } from '../utils/caseHelpers';
+
+interface CaseCardProps {
+  item: AirPurifierCase;
+  isSwapped: boolean;
+  canDelete: boolean;
+  onToggleSwap: (id: string) => void;
+  onOpenLightbox: (item: AirPurifierCase) => void;
+  onDelete: (id: string) => void;
+}
+
+interface MetricTileProps {
+  label: string;
+  unit: string;
+  standardText: string;
+  beforeValue: number | null;
+  afterValue: number | null;
+  isSwapped: boolean;
+  isDangerBefore: boolean;
+  dangerTone: 'red' | 'orange';
+  formatValue: (val: number) => string;
+}
+
+function MetricTile({
+  label,
+  unit,
+  standardText,
+  beforeValue,
+  afterValue,
+  isSwapped,
+  isDangerBefore,
+  dangerTone,
+  formatValue
+}: MetricTileProps) {
+  const isSafeState = isSwapped || !isDangerBefore;
+
+  const containerStyle = isSafeState
+    ? isSwapped
+      ? 'bg-emerald-50 border-emerald-300'
+      : 'bg-emerald-50/70 border-emerald-200'
+    : dangerTone === 'red'
+    ? 'bg-red-50 border-red-200/90'
+    : 'bg-orange-50 border-orange-200/90';
+
+  const titleColor = isSafeState
+    ? 'text-emerald-800'
+    : dangerTone === 'red'
+    ? 'text-red-800'
+    : 'text-orange-800';
+
+  const valueColor = isSafeState
+    ? 'text-emerald-600'
+    : dangerTone === 'red'
+    ? 'text-red-600'
+    : 'text-orange-600';
+
+  const unitColor = isSafeState
+    ? 'text-emerald-700'
+    : dangerTone === 'red'
+    ? 'text-red-700'
+    : 'text-orange-700';
+
+  const footerColor = isSafeState
+    ? 'text-emerald-800/80'
+    : dangerTone === 'red'
+    ? 'text-red-800/80'
+    : 'text-orange-800/80';
+
+  return (
+    <div className={`rounded-xl border p-2 sm:p-2.5 lg:p-4 transition-colors ${containerStyle}`}>
+      <div className={`flex items-center justify-between text-[11px] sm:text-xs font-extrabold ${titleColor}`}>
+        <span>{label}</span>
+        {isSafeState ? (
+          <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
+        ) : (
+          <AlertTriangle
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+              dangerTone === 'red' ? 'text-red-600' : 'text-orange-600'
+            }`}
+          />
+        )}
+      </div>
+
+      {!isSwapped ? (
+        <div className="my-1 lg:my-1.5 flex items-baseline gap-1">
+          <span className={`text-xl sm:text-2xl lg:text-4xl font-black tracking-tight leading-none ${valueColor}`}>
+            {beforeValue !== null ? formatValue(beforeValue) : '--'}
+          </span>
+          <span className={`text-xs font-extrabold ${unitColor}`}>{unit}</span>
+        </div>
+      ) : (
+        <div className="my-1 lg:my-1.5 flex flex-wrap items-baseline gap-1">
+          <span className="text-sm sm:text-base font-black text-red-600 line-through opacity-80">
+            {beforeValue !== null ? formatValue(beforeValue) : '--'}
+          </span>
+          <ArrowRight className="w-3 h-3 text-emerald-600 shrink-0 self-center" />
+          <span className="text-xl sm:text-2xl lg:text-3xl font-black text-emerald-600 leading-none">
+            {afterValue !== null ? formatValue(afterValue) : '--'}
+          </span>
+          <span className="text-xs font-extrabold text-emerald-700">{unit}</span>
+        </div>
+      )}
+
+      <div className={`text-[10px] sm:text-[11px] font-bold flex items-center gap-1 ${footerColor}`}>
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+        {standardText}
+      </div>
+    </div>
+  );
+}
+
+export function CaseCard({
+  item,
+  isSwapped,
+  canDelete,
+  onToggleSwap,
+  onOpenLightbox,
+  onDelete
+}: CaseCardProps) {
+  const summary = deriveCaseSummary(item);
+  const activeCardImg = isSwapped
+    ? summary.cardAfterImg
+    : summary.cardBeforeImg;
+  const isPmDanger =
+    summary.beforePm03 !== null &&
+    summary.beforePm03 >= AIR_QUALITY_THRESHOLDS.pm03SafeMax;
+  const isFormDanger =
+    summary.beforeFormaldehyde !== null &&
+    summary.beforeFormaldehyde >= AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax;
+
+  const isAmwayOnly = item.scenario === 'amway_only';
+  const beforeBadgeLabel = isAmwayOnly
+    ? '⚠ 過濾前室內空氣實測'
+    : '⚠ 實測前 / 他牌出風口實拍';
+
+  return (
+    <article className="h-full min-h-full shrink-0 snap-start bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col">
+      <div className="flex-1 min-h-0 flex flex-col sm:flex-row">
+        {/* 左側實拍圖片 */}
+        <div
+          onClick={() => onOpenLightbox(item)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && onOpenLightbox(item)}
+          style={{ backgroundImage: `url("${activeCardImg}")` }}
+          className="relative sm:w-5/12 lg:w-1/2 shrink-0 h-44 sm:h-full cursor-pointer bg-cover bg-center bg-slate-900 transition-all duration-300"
+        >
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+
+          <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-xs text-white text-xs font-extrabold border border-white/15 shadow-sm">
+            <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            {summary.fullLocation}
+          </div>
+
+          {canDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(item.id);
+              }}
+              title="刪除此筆實測案例"
+              className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-slate-950/80 hover:bg-red-600 text-white border border-white/15 transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+            <span
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-black text-white shadow ${
+                isSwapped ? 'bg-emerald-600' : 'bg-red-600'
+              }`}
+            >
+              {isSwapped ? '✓ 換測安麗逸新後實拍' : beforeBadgeLabel}
+            </span>
+          </div>
+        </div>
+
+        {/* 右側機型、儀表板與操作按鈕 */}
+        <div className="flex-1 p-2.5 sm:p-3.5 lg:p-5 flex flex-col justify-between min-w-0 min-h-0 overflow-hidden">
+          <div className="min-h-0">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 lg:pb-2.5 border-b border-slate-100">
+              <h2 className="text-sm sm:text-base lg:text-xl font-black text-slate-900 leading-tight truncate">
+                {item.brandAlias}
+              </h2>
+              <span
+                className={`text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
+                  item.flags.filterIsNew
+                    ? 'bg-amber-100 text-amber-900'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {item.filterAge}
+              </span>
+            </div>
+
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
+              {item.odorDescription}（實測日：{item.testDate}）
+            </p>
+
+            {item.reporter && (
+              <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-600">
+                <span className="font-bold truncate">
+                  實測夥伴：{item.reporter.name}（{item.reporter.partnerId}）
+                </span>
+                {item.reporter.lineUrl && (
+                  <a
+                    href={item.reporter.lineUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-extrabold shrink-0"
+                  >
+                    LINE 聯絡
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div className="mt-2 lg:mt-3.5 grid grid-cols-2 gap-2 lg:gap-3">
+              <MetricTile
+                label={isAmwayOnly ? '室內/出風 PM0.3' : '出風口 PM0.3'}
+                unit="顆"
+                standardText={`安全標準 < ${AIR_QUALITY_THRESHOLDS.pm03SafeMax}`}
+                beforeValue={summary.beforePm03}
+                afterValue={summary.afterPm03}
+                isSwapped={isSwapped}
+                isDangerBefore={isPmDanger}
+                dangerTone="red"
+                formatValue={(val) => val.toLocaleString()}
+              />
+
+              <MetricTile
+                label={isAmwayOnly ? '室內/出風甲醛' : '出風口甲醛'}
+                unit="mg/m³"
+                standardText={`安全標準 < ${AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax}`}
+                beforeValue={summary.beforeFormaldehyde}
+                afterValue={summary.afterFormaldehyde}
+                isSwapped={isSwapped}
+                isDangerBefore={isFormDanger}
+                dangerTone="orange"
+                formatValue={(val) => val.toFixed(2)}
+              />
+            </div>
+
+            <div className="mt-2 lg:mt-3 flex flex-wrap gap-1">
+              {item.tags.map((tag, idx) => (
+                <span
+                  key={idx}
+                  className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-2 lg:mt-3 pt-2 lg:pt-3 border-t border-slate-100 flex items-center gap-2 shrink-0 pr-14">
+            <button
+              type="button"
+              onClick={() => onToggleSwap(item.id)}
+              className={`flex-1 min-h-[36px] lg:min-h-[42px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition ${
+                isSwapped
+                  ? 'bg-emerald-800 text-white'
+                  : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white'
+              }`}
+            >
+              <span>✦ 換機實測</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(item)}
+              className="flex-1 min-h-[36px] lg:min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition"
+            >
+              <ZoomIn className="w-4 h-4 text-sky-400 shrink-0" />
+              <span>放大對比</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}

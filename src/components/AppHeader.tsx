@@ -1,0 +1,76 @@
+import { Activity, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+interface AppHeaderProps {
+  isCompactDevice: boolean;
+  filterPopoverOpen: boolean;
+  activeFilterCount: number;
+  forceLandscape: boolean;
+  onToggleFilterPopover: () => void;
+  onExitLandscape: () => void;
+  filterPopoverSlot?: ReactNode;
+}
+
+export function AppHeader({
+  isCompactDevice,
+  filterPopoverOpen,
+  activeFilterCount,
+  forceLandscape,
+  onToggleFilterPopover,
+  onExitLandscape,
+  filterPopoverSlot
+}: AppHeaderProps) {
+  return (
+    <header className="relative h-13 shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-black tracking-wide shrink-0">
+          <Activity className="w-3.5 h-3.5" />
+          實測資料庫
+        </span>
+        <h1 className="text-sm sm:text-base font-black text-slate-900 truncate">
+          空氣清淨機出風口實測見證
+        </h1>
+      </div>
+
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {isCompactDevice && (
+          <button
+            type="button"
+            onClick={onToggleFilterPopover}
+            className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition shadow-xs ${
+              filterPopoverOpen || activeFilterCount > 0
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>條件篩選與排序</span>
+            {activeFilterCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none">
+                {activeFilterCount}
+              </span>
+            )}
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${
+                filterPopoverOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        )}
+
+        {forceLandscape && (
+          <button
+            type="button"
+            onClick={onExitLandscape}
+            className="min-h-[36px] px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold flex items-center gap-1"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>退出橫向</span>
+          </button>
+        )}
+      </div>
+
+      {filterPopoverSlot}
+    </header>
+  );
+}

@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  getCurrentPartnerSession,
+  hasAnyRegisteredPartner,
+  loginPartner,
+  logoutPartner,
+  registerPartner,
+  validateCloudSession
+} from '../services/authService';
+import type {
+  LoginPartnerInput,
+  PartnerProfile,
+  RegisterPartnerInput
+} from '../types/auth';
+
+export function usePartnerAuth() {
+  const [currentPartner, setCurrentPartner] = useState<PartnerProfile | null>(
+    getCurrentPartnerSession
+  );
+
+  useEffect(() => {
+    let active = true;
+    validateCloudSession()
+      .then((profile) => {
+        if (active) {
+          setCurrentPartner(profile);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const register = useCallback(async (input: RegisterPartnerInput) => {
+    const profile = await registerPartner(input);
+    setCurrentPartner(profile);
+    return profile;
+  }, []);
+
+  const login = useCallback(async (input: LoginPartnerInput) => {
+    const profile = await loginPartner(input);
+    setCurrentPartner(profile);
+    return profile;
+  }, []);
+
+  const logout = useCallback(async () => {
+    await logoutPartner();
+    setCurrentPartner(null);
+  }, []);
+
+  return {
+    currentPartner,
+    isAuthenticated: currentPartner !== null,
+    hasRegisteredAccounts: hasAnyRegisteredPartner,
+    register,
+    login,
+    logout
+  };
+}
