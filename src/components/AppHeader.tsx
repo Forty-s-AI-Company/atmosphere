@@ -2,6 +2,7 @@ import {
   Activity,
   ChevronDown,
   ClipboardList,
+  Menu,
   SlidersHorizontal,
   X
 } from 'lucide-react';
@@ -11,27 +12,35 @@ import type { PartnerProfile } from '../types/auth';
 interface AppHeaderProps {
   isCompactDevice: boolean;
   filterPopoverOpen: boolean;
+  menuOpen: boolean;
+  hasLineContact: boolean;
   activeFilterCount: number;
   forceLandscape: boolean;
   currentPartner: PartnerProfile | null;
   myReportCount: number;
   onOpenMyReports: () => void;
   onToggleFilterPopover: () => void;
+  onToggleMenu: () => void;
   onExitLandscape: () => void;
   filterPopoverSlot?: ReactNode;
+  menuPopoverSlot?: ReactNode;
 }
 
 export function AppHeader({
   isCompactDevice,
   filterPopoverOpen,
+  menuOpen,
+  hasLineContact,
   activeFilterCount,
   forceLandscape,
   currentPartner,
   myReportCount,
   onOpenMyReports,
   onToggleFilterPopover,
+  onToggleMenu,
   onExitLandscape,
-  filterPopoverSlot
+  filterPopoverSlot,
+  menuPopoverSlot
 }: AppHeaderProps) {
   return (
     <header className="relative min-h-13 shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 pt-[calc(0.375rem+env(safe-area-inset-top))] pb-1.5 flex items-center justify-between gap-2 z-30">
@@ -98,9 +107,35 @@ export function AppHeader({
             <span>退出橫向</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={onToggleMenu}
+          aria-label="開啟功能選單"
+          aria-expanded={menuOpen}
+          title="功能選單"
+          className={`relative min-h-[36px] min-w-[36px] px-2 py-1.5 rounded-xl flex items-center justify-center transition shadow-xs ${
+            menuOpen
+              ? 'bg-slate-900 text-white'
+              : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
+          }`}
+        >
+          {menuOpen ? (
+            <X className="w-4 h-4" />
+          ) : (
+            <Menu className="w-4 h-4" />
+          )}
+          {hasLineContact && !menuOpen && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#06C755] ring-2 ring-white"
+            />
+          )}
+        </button>
       </div>
 
       {filterPopoverSlot}
+      {menuPopoverSlot}
     </header>
   );
 }
