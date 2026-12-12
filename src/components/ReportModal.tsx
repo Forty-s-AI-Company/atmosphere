@@ -3,9 +3,11 @@ import {
   Camera,
   ChevronDown,
   Clock,
+  Loader2,
   LocateFixed,
   Move,
   PlusCircle,
+  ScanText,
   Sparkles,
   Trash2,
   Upload,
@@ -31,6 +33,10 @@ import {
   formatElapsedDuration
 } from '../utils/caseHelpers';
 import { readAndCompressImage } from '../utils/imageUpload';
+import {
+  recognizeInstrumentMetrics,
+  type OcrScanTarget
+} from '../utils/instrumentOcr';
 import {
   detectCurrentTaiwanLocation,
   extractPhotoMetadata
@@ -105,6 +111,8 @@ interface ImageUploadSlotProps {
   borderToneClass: string;
   buttonToneClass: string;
   heightClass?: string;
+  isScanningOcr?: boolean;
+  onScanOcr?: () => void;
   onUploadFile: (file: File) => void;
   onZoom: () => void;
   onOpenCrop: () => void;
@@ -118,6 +126,8 @@ function ImageUploadSlot({
   borderToneClass,
   buttonToneClass,
   heightClass = 'h-28',
+  isScanningOcr = false,
+  onScanOcr,
   onUploadFile,
   onZoom,
   onOpenCrop,
@@ -152,35 +162,54 @@ function ImageUploadSlot({
           />
         </label>
       ) : (
-        <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={onZoom}
-            aria-label="放大檢視全圖"
-            title="放大看全圖"
-            className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-sky-600 transition"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onOpenCrop}
-            aria-label="調整圖片裁切位置"
-            title="調整裁切位置"
-            className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-amber-600 transition"
-          >
-            <Move className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onClear}
-            aria-label="移除已上傳照片"
-            title="移除照片"
-            className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-red-600 transition"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <>
+          {onScanOcr && (
+            <button
+              type="button"
+              disabled={isScanningOcr}
+              onClick={onScanOcr}
+              aria-label="辨識螢幕數字"
+              title="使用本機免費 OCR 辨識螢幕數字"
+              className="absolute bottom-1.5 left-1.5 px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-emerald-700 disabled:opacity-75 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs transition"
+            >
+              {isScanningOcr ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <ScanText className="w-3 h-3 text-emerald-300" />
+              )}
+              <span>{isScanningOcr ? 'OCR 辨識中...' : '辨識數字'}</span>
+            </button>
+          )}
+          <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onZoom}
+              aria-label="放大檢視全圖"
+              title="放大看全圖"
+              className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-sky-600 transition"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenCrop}
+              aria-label="調整圖片裁切位置"
+              title="調整裁切位置"
+              className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-amber-600 transition"
+            >
+              <Move className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onClear}
+              aria-label="移除已上傳照片"
+              title="移除照片"
+              className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-red-600 transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </>
       )}
     </div>
   );
@@ -207,6 +236,7 @@ export function ReportModal({
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [ocrScanningKey, setOcrScanningKey] = useState<string | null>(null);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
 
   const updateStageField = (
@@ -248,10 +278,93 @@ export function ReportModal({
     }
   };
 
+  const runOcrFill = async (
+    source: File | string,
+    role: StageRole,
+    target: OcrScanTarget,
+    options: { forceOverwrite: boolean; notifyOnMiss: boolean }
+  ) => {
+    const slotKey = `${role}:${target}`;
+    setOcrScanningKey(slotKey);
+    try {
+      const result = await recognizeInstrumentMetrics(source, target);
+      const currentStage = form.stages[role];
+      const updates: Partial<StageFormInput> = {};
+      const filledDescriptions: string[] = [];
+
+      if (target === 'pm25_hcho') {
+        if (
+          result.pm25 !== undefined &&
+          (options.forceOverwrite || !currentStage.pm25.trim())
+        ) {
+          updates.pm25 = result.pm25;
+          filledDescriptions.push(`PM2.5 ${result.pm25}`);
+        }
+        if (
+          result.formaldehyde !== undefined &&
+          (options.forceOverwrite || !currentStage.formaldehyde.trim())
+        ) {
+          updates.formaldehyde = result.formaldehyde;
+          filledDescriptions.push(`甲醛 ${result.formaldehyde}`);
+        }
+      } else if (
+        result.pm03 !== undefined &&
+        (options.forceOverwrite || !currentStage.pm03.trim())
+      ) {
+        updates.pm03 = result.pm03;
+        filledDescriptions.push(`PM0.3 ${result.pm03}`);
+      }
+
+      if (filledDescriptions.length > 0) {
+        setForm((prev) => {
+          const prevStage = prev.stages[role];
+          const nextStage: StageFormInput = { ...prevStage };
+          if (
+            updates.pm25 !== undefined &&
+            (options.forceOverwrite || !prevStage.pm25.trim())
+          ) {
+            nextStage.pm25 = updates.pm25;
+          }
+          if (
+            updates.formaldehyde !== undefined &&
+            (options.forceOverwrite || !prevStage.formaldehyde.trim())
+          ) {
+            nextStage.formaldehyde = updates.formaldehyde;
+          }
+          if (
+            updates.pm03 !== undefined &&
+            (options.forceOverwrite || !prevStage.pm03.trim())
+          ) {
+            nextStage.pm03 = updates.pm03;
+          }
+          return {
+            ...prev,
+            stages: {
+              ...prev.stages,
+              [role]: nextStage
+            }
+          };
+        });
+        onNotify(
+          `🔍 本機 OCR 已自動試填：${filledDescriptions.join('、')}（送出前請核對微調）`
+        );
+      } else if (options.notifyOnMiss) {
+        onNotify('ℹ️ 未能在圖片中辨識出清晰數字，請直接手動填寫');
+      }
+    } catch {
+      if (options.notifyOnMiss) {
+        onNotify('⚠️ 本機 OCR 暫時無法載入或解析圖片，請直接手動填寫');
+      }
+    } finally {
+      setOcrScanningKey((prev) => (prev === slotKey ? null : prev));
+    }
+  };
+
   const handleImageUpload = async (
     file: File,
     onSuccess: (compressedDataUrl: string) => void,
-    stageRole?: StageRole
+    stageRole?: StageRole,
+    ocrTarget?: OcrScanTarget
   ) => {
     try {
       const [dataUrl, exifInfo] = await Promise.all([
@@ -312,6 +425,13 @@ export function ReportModal({
         if (notices.length > 0) {
           onNotify(`📷 已從照片資訊自動帶入：${notices.join('、')}`);
         }
+      }
+
+      if (stageRole && ocrTarget) {
+        void runOcrFill(file, stageRole, ocrTarget, {
+          forceOverwrite: false,
+          notifyOnMiss: false
+        });
       }
     } catch (error) {
       onNotify(
@@ -844,7 +964,7 @@ export function ReportModal({
                   <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
                     <Camera className="w-4 h-4 text-emerald-600" />
                     <span>
-                      第二步：上傳實拍圖與讀數（點圖片右上角 🔍 看全圖、✥ 調裁切位置）
+                      第二步：上傳實拍圖與讀數（支援本機免費 OCR 自動試填，送出前請核對數字）
                     </span>
                   </span>
                 </div>
@@ -890,11 +1010,19 @@ export function ReportModal({
                             previewTitle={`${cfg.title} — PM2.5 & 甲醛`}
                             borderToneClass={cfg.borderTone}
                             buttonToneClass={cfg.btnTone}
+                            isScanningOcr={ocrScanningKey === `${role}:pm25_hcho`}
+                            onScanOcr={() =>
+                              void runOcrFill(stageInput.pm25Img, role, 'pm25_hcho', {
+                                forceOverwrite: true,
+                                notifyOnMiss: true
+                              })
+                            }
                             onUploadFile={(file) =>
                               handleImageUpload(
                                 file,
                                 (url) => updateStageField(role, 'pm25Img', url),
-                                role
+                                role,
+                                'pm25_hcho'
                               )
                             }
                             onZoom={() =>
@@ -979,11 +1107,19 @@ export function ReportModal({
                             borderToneClass={cfg.borderTone}
                             buttonToneClass={cfg.btnTone}
                             heightClass="h-32"
+                            isScanningOcr={ocrScanningKey === `${role}:pm03`}
+                            onScanOcr={() =>
+                              void runOcrFill(stageInput.pm03Img, role, 'pm03', {
+                                forceOverwrite: true,
+                                notifyOnMiss: true
+                              })
+                            }
                             onUploadFile={(file) =>
                               handleImageUpload(
                                 file,
                                 (url) => updateStageField(role, 'pm03Img', url),
-                                role
+                                role,
+                                'pm03'
                               )
                             }
                             onZoom={() =>
