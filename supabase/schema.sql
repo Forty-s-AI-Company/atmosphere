@@ -53,6 +53,9 @@ create index if not exists idx_air_cases_created_at on public.air_cases (created
 
 alter table public.air_cases enable row level security;
 
+grant usage on schema public to anon, authenticated;
+grant select on public.air_cases to anon, authenticated;
+
 drop policy if exists "Allow public read air_cases" on public.air_cases;
 create policy "Allow public read air_cases"
   on public.air_cases
