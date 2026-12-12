@@ -1,7 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { Camera, PlusCircle, Sparkles, Trash2, Upload, X } from 'lucide-react';
-import { CITY_OPTIONS, SCENARIO_OPTIONS } from '../constants/airQuality';
-import { SAMPLE_PHOTOS } from '../data/samplePhotos';
+import {
+  Camera,
+  ChevronDown,
+  LocateFixed,
+  PlusCircle,
+  Sparkles,
+  Trash2,
+  Upload,
+  X
+} from 'lucide-react';
+import {
+  CITY_OPTIONS,
+  PURIFIER_PRESETS,
+  SCENARIO_OPTIONS
+} from '../constants/airQuality';
 import type { PartnerProfile } from '../types/auth';
 import type {
   AirPurifierCase,
@@ -12,6 +24,10 @@ import type {
 } from '../types/case';
 import { buildCaseFromForm } from '../utils/caseHelpers';
 import { readAndCompressImage } from '../utils/imageUpload';
+import {
+  detectCurrentTaiwanLocation,
+  extractPhotoMetadata
+} from '../utils/locationHelpers';
 
 interface ReportModalProps {
   currentPartner: PartnerProfile | null;
@@ -20,40 +36,33 @@ interface ReportModalProps {
   onClose: () => void;
 }
 
+const getTodayYmd = (): string => new Date().toISOString().split('T')[0];
+
+const createEmptyStageInput = (): StageFormInput => ({
+  pm25: '',
+  formaldehyde: '',
+  pm25Img: '',
+  pm03: '',
+  pm03Img: ''
+});
+
 const createInitialFormState = (): ReportFormState => ({
   scenario: 'competitor_vs_amway',
   city: '台中市',
-  district: '南屯區',
-  brandAlias: '日系 P 牌（nanoe 除濕清淨款）',
-  filterAge: '使用約 6 個月',
+  district: '',
+  brandAlias: '',
+  filterAge: '',
+  testDate: getTodayYmd(),
   odorDescription: '',
   flags: {
-    hasOdor: true,
+    hasOdor: false,
     filterIsNew: false,
-    isPetOrAllergy: true
+    isPetOrAllergy: false
   },
   stages: {
-    baseline: {
-      pm25: '78',
-      formaldehyde: '0.45',
-      pm25Img: '',
-      pm03: '15200',
-      pm03Img: ''
-    },
-    competitor_or_before: {
-      pm25: '132',
-      formaldehyde: '1.18',
-      pm25Img: SAMPLE_PHOTOS.monitorHigh,
-      pm03: '21400',
-      pm03Img: SAMPLE_PHOTOS.laserHigh
-    },
-    amway_after: {
-      pm25: '2',
-      formaldehyde: '0.02',
-      pm25Img: SAMPLE_PHOTOS.amwayZeroMonitor,
-      pm03: '0',
-      pm03Img: SAMPLE_PHOTOS.amwayZeroPm03
-    }
+    baseline: createEmptyStageInput(),
+    competitor_or_before: createEmptyStageInput(),
+    amway_after: createEmptyStageInput()
   },
   filterComparison: {
     beforeImg: '',
@@ -64,26 +73,20 @@ const createInitialFormState = (): ReportFormState => ({
 interface ImageUploadSlotProps {
   imageUrl: string;
   uploadLabel: string;
-  sampleLabel: string;
   borderToneClass: string;
   buttonToneClass: string;
-  sampleLinkClass: string;
   heightClass?: string;
   onUploadFile: (file: File) => void;
-  onApplySample: () => void;
   onClear: () => void;
 }
 
 function ImageUploadSlot({
   imageUrl,
   uploadLabel,
-  sampleLabel,
   borderToneClass,
   buttonToneClass,
-  sampleLinkClass,
   heightClass = 'h-28',
   onUploadFile,
-  onApplySample,
   onClear
 }: ImageUploadSlotProps) {
   return (
@@ -92,35 +95,27 @@ function ImageUploadSlot({
       className={`relative ${heightClass} rounded-xl border-2 border-dashed ${borderToneClass} bg-white bg-cover bg-center flex flex-col items-center justify-center overflow-hidden`}
     >
       {!imageUrl ? (
-        <div className="flex flex-col items-center gap-1.5 p-2 text-center">
-          <label
-            className={`px-2.5 py-1 rounded-lg ${buttonToneClass} text-white text-[11px] font-bold cursor-pointer flex items-center gap-1`}
-          >
-            <Upload className="w-3 h-3" />
-            <span>{uploadLabel}</span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onUploadFile(file);
-              }}
-              className="hidden"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={onApplySample}
-            className={`text-[10px] font-bold underline ${sampleLinkClass}`}
-          >
-            {sampleLabel}
-          </button>
-        </div>
+        <label
+          className={`px-3 py-1.5 rounded-lg ${buttonToneClass} text-white text-[11px] font-bold cursor-pointer flex items-center gap-1.5 shadow-xs transition`}
+        >
+          <Upload className="w-3.5 h-3.5" />
+          <span>{uploadLabel}</span>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onUploadFile(file);
+            }}
+            className="hidden"
+          />
+        </label>
       ) : (
         <button
           type="button"
           onClick={onClear}
-          className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-black/75 text-white hover:bg-red-600"
+          aria-label="移除已上傳照片"
+          className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-black/75 text-white hover:bg-red-600 transition"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
@@ -138,6 +133,7 @@ export function ReportModal({
   const [submitTab, setSubmitTab] = useState<EvidenceTab>('pm25_hcho');
   const [form, setForm] = useState<ReportFormState>(createInitialFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
 
   const updateStageField = (
     role: StageRole,
@@ -156,13 +152,69 @@ export function ReportModal({
     }));
   };
 
+  const handleAutoLocate = async () => {
+    if (isLocating) return;
+    setIsLocating(true);
+    try {
+      const resolved = await detectCurrentTaiwanLocation();
+      setForm((prev) => ({
+        ...prev,
+        city: resolved.city || prev.city,
+        district: resolved.district || prev.district
+      }));
+      onNotify(
+        `📍 已定位並填入：${resolved.city}${
+          resolved.district ? `・${resolved.district}` : ''
+        }`
+      );
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : '定位失敗，請手動輸入');
+    } finally {
+      setIsLocating(false);
+    }
+  };
+
   const handleImageUpload = async (
     file: File,
     onSuccess: (compressedDataUrl: string) => void
   ) => {
     try {
-      const dataUrl = await readAndCompressImage(file);
+      const [dataUrl, exifInfo] = await Promise.all([
+        readAndCompressImage(file),
+        extractPhotoMetadata(file)
+      ]);
       onSuccess(dataUrl);
+
+      if (exifInfo.testDate || exifInfo.location) {
+        const notices: string[] = [];
+        setForm((prev) => {
+          const next = { ...prev };
+          if (exifInfo.testDate) {
+            next.testDate = exifInfo.testDate;
+          }
+          if (exifInfo.location && !prev.district.trim()) {
+            next.city = exifInfo.location.city;
+            next.district = exifInfo.location.district;
+          }
+          return next;
+        });
+
+        if (exifInfo.testDate) {
+          notices.push(`拍攝日 ${exifInfo.testDate}`);
+        }
+        if (exifInfo.location && !form.district.trim()) {
+          notices.push(
+            `地點 ${exifInfo.location.city}${
+              exifInfo.location.district
+                ? `・${exifInfo.location.district}`
+                : ''
+            }`
+          );
+        }
+        if (notices.length > 0) {
+          onNotify(`📷 已從照片資訊自動帶入：${notices.join('、')}`);
+        }
+      }
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : '圖片處理失敗，請重新選擇'
@@ -195,32 +247,32 @@ export function ReportModal({
     StageRole,
     {
       title: string;
-      samplePm25: string;
-      samplePm03: string;
       cardClass: string;
       titleClass: string;
       borderTone: string;
       btnTone: string;
-      linkTone: string;
       inputBorder: string;
       inputText: string;
       uploadLabelPm25: string;
       uploadLabelPm03: string;
+      pm25Placeholder: string;
+      hchoPlaceholder: string;
+      pm03Placeholder: string;
     }
   > = {
     baseline: {
       title: '① 無空清過濾前（室內基準）',
-      samplePm25: SAMPLE_PHOTOS.roomBaseline,
-      samplePm03: SAMPLE_PHOTOS.roomBaseline,
       cardClass: 'border-slate-300 bg-slate-50',
       titleClass: 'text-slate-700',
       borderTone: 'border-slate-300',
-      btnTone: 'bg-slate-800',
-      linkTone: 'text-sky-600',
+      btnTone: 'bg-slate-800 hover:bg-slate-900',
       inputBorder: 'border-slate-300',
       inputText: 'text-slate-800',
       uploadLabelPm25: '上傳儀器照',
-      uploadLabelPm03: '上傳計數器照'
+      uploadLabelPm03: '上傳計數器照',
+      pm25Placeholder: '例：82',
+      hchoPlaceholder: '例：0.48',
+      pm03Placeholder: '例：16500'
     },
     competitor_or_before: {
       title:
@@ -229,34 +281,34 @@ export function ReportModal({
           : form.scenario === 'amway_only'
           ? '① 逸新過濾前'
           : '① 他牌空清出風口',
-      samplePm25: SAMPLE_PHOTOS.monitorHigh,
-      samplePm03: SAMPLE_PHOTOS.laserHigh,
       cardClass: 'border-red-200 bg-red-50/40',
       titleClass: 'text-red-700',
       borderTone: 'border-red-300',
-      btnTone: 'bg-red-600',
-      linkTone: 'text-red-600',
+      btnTone: 'bg-red-600 hover:bg-red-700',
       inputBorder: 'border-red-200',
       inputText: 'text-red-600',
       uploadLabelPm25: '上傳儀器照',
-      uploadLabelPm03: '上傳計數器照'
+      uploadLabelPm03: '上傳計數器照',
+      pm25Placeholder: '例：112',
+      hchoPlaceholder: '例：1.35',
+      pm03Placeholder: '例：19234'
     },
     amway_after: {
       title:
         form.scenario === 'three_stage'
           ? '③ 安麗逸新過濾後'
           : '② 安麗逸新過濾後',
-      samplePm25: SAMPLE_PHOTOS.amwayZeroMonitor,
-      samplePm03: SAMPLE_PHOTOS.amwayZeroPm03,
       cardClass: 'border-emerald-300 bg-emerald-50/40',
       titleClass: 'text-emerald-700',
       borderTone: 'border-emerald-300',
-      btnTone: 'bg-emerald-600',
-      linkTone: 'text-emerald-700',
+      btnTone: 'bg-emerald-600 hover:bg-emerald-700',
       inputBorder: 'border-emerald-200',
       inputText: 'text-emerald-600',
       uploadLabelPm25: '上傳達標照',
-      uploadLabelPm03: '上傳歸零照'
+      uploadLabelPm03: '上傳歸零照',
+      pm25Placeholder: '例：1',
+      hchoPlaceholder: '例：0.01',
+      pm03Placeholder: '例：0'
     }
   };
 
@@ -264,6 +316,9 @@ export function ReportModal({
     form.scenario === 'three_stage'
       ? 'grid-cols-1 md:grid-cols-3'
       : 'grid-cols-1 md:grid-cols-2';
+
+  const inputBaseClass =
+    'w-full h-[38px] border border-slate-300 bg-white rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800';
 
   return (
     <div className="fixed inset-0 z-[85] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
@@ -275,7 +330,7 @@ export function ReportModal({
               夥伴現場實測回報
               {currentPartner
                 ? `（${currentPartner.name}・${currentPartner.partnerId}）`
-                : '（支援多階段與多圖分頁上傳）'}
+                : ''}
             </span>
           </div>
           <button
@@ -289,13 +344,28 @@ export function ReportModal({
 
         <form
           onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto p-4 space-y-4 text-xs"
+          className="flex-1 min-h-0 flex flex-col text-xs"
         >
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
           {/* 第一步：情境與基本資料 */}
           <div className="bg-slate-50 rounded-2xl border border-slate-200 p-3.5 space-y-3">
-            <div className="font-black text-slate-900 text-xs flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-sky-600" />
-              <span>第一步：選擇實測情境與機器資訊</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-black text-slate-900 text-xs flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-sky-600" />
+                <span>第一步：選擇實測情境與機器資訊</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAutoLocate}
+                disabled={isLocating}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-extrabold disabled:opacity-60 transition"
+              >
+                <LocateFixed
+                  className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`}
+                />
+                <span>{isLocating ? '定位中...' : '目前定位自動填寫'}</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -329,17 +399,20 @@ export function ReportModal({
                 <label className="block font-bold text-slate-600 mb-1">
                   縣市
                 </label>
-                <select
-                  value={form.city}
-                  onChange={(e) => setForm({ ...form, city: e.target.value })}
-                  className="w-full border border-slate-300 bg-white rounded-xl p-2 font-bold"
-                >
-                  {CITY_OPTIONS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative flex items-center">
+                  <select
+                    value={form.city}
+                    onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    className="w-full h-[38px] appearance-none border border-slate-300 bg-white rounded-xl pl-3 pr-8 py-1.5 text-xs font-bold text-slate-800"
+                  >
+                    {CITY_OPTIONS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 pointer-events-none" />
+                </div>
               </div>
 
               <div>
@@ -354,22 +427,7 @@ export function ReportModal({
                     setForm({ ...form, district: e.target.value })
                   }
                   placeholder="例：沙鹿區"
-                  className="w-full border border-slate-300 bg-white rounded-xl p-2 font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">
-                  品牌與機型代稱
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.brandAlias}
-                  onChange={(e) =>
-                    setForm({ ...form, brandAlias: e.target.value })
-                  }
-                  className="w-full border border-slate-300 bg-white rounded-xl p-2 font-bold"
+                  className={inputBaseClass}
                 />
               </div>
 
@@ -384,8 +442,56 @@ export function ReportModal({
                   onChange={(e) =>
                     setForm({ ...form, filterAge: e.target.value })
                   }
-                  className="w-full border border-slate-300 bg-white rounded-xl p-2 font-bold"
+                  placeholder="例：使用約 6 個月"
+                  className={inputBaseClass}
                 />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">
+                  實測日期
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={form.testDate}
+                  onChange={(e) =>
+                    setForm({ ...form, testDate: e.target.value })
+                  }
+                  className={inputBaseClass}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block font-bold text-slate-600">
+                品牌與機型代稱
+              </label>
+              <input
+                type="text"
+                required
+                value={form.brandAlias}
+                onChange={(e) =>
+                  setForm({ ...form, brandAlias: e.target.value })
+                }
+                placeholder="例：日系 P 牌（nanoe 除濕清淨款）或點下方快選"
+                className={inputBaseClass}
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {PURIFIER_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setForm({ ...form, brandAlias: preset })}
+                    className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${
+                      form.brandAlias === preset
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -400,7 +506,7 @@ export function ReportModal({
                   setForm({ ...form, odorDescription: e.target.value })
                 }
                 placeholder="例：出風口有潮濕霉味、新裝潢木作刺鼻味"
-                className="w-full border border-slate-300 bg-white rounded-xl p-2 font-bold"
+                className={inputBaseClass}
               />
             </div>
 
@@ -456,7 +562,7 @@ export function ReportModal({
               <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
                 <Camera className="w-4 h-4 text-emerald-600" />
                 <span>
-                  第二步：分頁上傳各階段實拍圖與讀數（沒測的項目可留空）
+                  第二步：上傳實拍圖與讀數（若照片含 EXIF 將自動帶入拍攝日期與地點）
                 </span>
               </span>
             </div>
@@ -498,17 +604,12 @@ export function ReportModal({
                       <ImageUploadSlot
                         imageUrl={stageInput.pm25Img}
                         uploadLabel={cfg.uploadLabelPm25}
-                        sampleLabel="套用示範實拍圖"
                         borderToneClass={cfg.borderTone}
                         buttonToneClass={cfg.btnTone}
-                        sampleLinkClass={cfg.linkTone}
                         onUploadFile={(file) =>
                           handleImageUpload(file, (url) =>
                             updateStageField(role, 'pm25Img', url)
                           )
-                        }
-                        onApplySample={() =>
-                          updateStageField(role, 'pm25Img', cfg.samplePm25)
                         }
                         onClear={() => updateStageField(role, 'pm25Img', '')}
                       />
@@ -521,10 +622,11 @@ export function ReportModal({
                             type="number"
                             min="0"
                             value={stageInput.pm25}
+                            placeholder={cfg.pm25Placeholder}
                             onChange={(e) =>
                               updateStageField(role, 'pm25', e.target.value)
                             }
-                            className={`w-full border ${cfg.inputBorder} rounded-lg p-1.5 font-black ${cfg.inputText} bg-white`}
+                            className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
                           />
                         </div>
                         <div>
@@ -536,6 +638,7 @@ export function ReportModal({
                             min="0"
                             step="0.01"
                             value={stageInput.formaldehyde}
+                            placeholder={cfg.hchoPlaceholder}
                             onChange={(e) =>
                               updateStageField(
                                 role,
@@ -543,7 +646,7 @@ export function ReportModal({
                                 e.target.value
                               )
                             }
-                            className={`w-full border ${cfg.inputBorder} rounded-lg p-1.5 font-black ${cfg.inputText} bg-white`}
+                            className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
                           />
                         </div>
                       </div>
@@ -569,18 +672,13 @@ export function ReportModal({
                       <ImageUploadSlot
                         imageUrl={stageInput.pm03Img}
                         uploadLabel={cfg.uploadLabelPm03}
-                        sampleLabel="套用示範圖"
                         borderToneClass={cfg.borderTone}
                         buttonToneClass={cfg.btnTone}
-                        sampleLinkClass={cfg.linkTone}
                         heightClass="h-32"
                         onUploadFile={(file) =>
                           handleImageUpload(file, (url) =>
                             updateStageField(role, 'pm03Img', url)
                           )
-                        }
-                        onApplySample={() =>
-                          updateStageField(role, 'pm03Img', cfg.samplePm03)
                         }
                         onClear={() => updateStageField(role, 'pm03Img', '')}
                       />
@@ -592,10 +690,11 @@ export function ReportModal({
                           type="number"
                           min="0"
                           value={stageInput.pm03}
+                          placeholder={cfg.pm03Placeholder}
                           onChange={(e) =>
                             updateStageField(role, 'pm03', e.target.value)
                           }
-                          className={`w-full border ${cfg.inputBorder} rounded-lg p-1.5 font-black ${cfg.inputText} bg-white`}
+                          className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
                         />
                       </div>
                     </div>
@@ -613,10 +712,8 @@ export function ReportModal({
                   <ImageUploadSlot
                     imageUrl={form.filterComparison.beforeImg}
                     uploadLabel="上傳使用前濾網照"
-                    sampleLabel="套用示範衛生紙遮蔽照"
                     borderToneClass="border-slate-300"
-                    buttonToneClass="bg-slate-800"
-                    sampleLinkClass="text-sky-600"
+                    buttonToneClass="bg-slate-800 hover:bg-slate-900"
                     heightClass="h-36"
                     onUploadFile={(file) =>
                       handleImageUpload(file, (url) =>
@@ -628,15 +725,6 @@ export function ReportModal({
                           }
                         }))
                       )
-                    }
-                    onApplySample={() =>
-                      setForm((prev) => ({
-                        ...prev,
-                        filterComparison: {
-                          ...prev.filterComparison,
-                          beforeImg: SAMPLE_PHOTOS.filterBeforeTissue
-                        }
-                      }))
                     }
                     onClear={() =>
                       setForm((prev) => ({
@@ -657,10 +745,8 @@ export function ReportModal({
                   <ImageUploadSlot
                     imageUrl={form.filterComparison.afterImg}
                     uploadLabel="上傳撕下衛生紙對比照"
-                    sampleLabel="套用示範撕紙對比照"
                     borderToneClass="border-emerald-300"
-                    buttonToneClass="bg-emerald-600"
-                    sampleLinkClass="text-emerald-700"
+                    buttonToneClass="bg-emerald-600 hover:bg-emerald-700"
                     heightClass="h-36"
                     onUploadFile={(file) =>
                       handleImageUpload(file, (url) =>
@@ -672,15 +758,6 @@ export function ReportModal({
                           }
                         }))
                       )
-                    }
-                    onApplySample={() =>
-                      setForm((prev) => ({
-                        ...prev,
-                        filterComparison: {
-                          ...prev.filterComparison,
-                          afterImg: SAMPLE_PHOTOS.filterAfterTissue
-                        }
-                      }))
                     }
                     onClear={() =>
                       setForm((prev) => ({
@@ -697,7 +774,9 @@ export function ReportModal({
             )}
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex gap-2">
+          </div>
+
+          <div className="shrink-0 px-4 py-3 border-t border-slate-100 bg-white flex gap-2">
             <button
               type="submit"
               disabled={isSubmitting}

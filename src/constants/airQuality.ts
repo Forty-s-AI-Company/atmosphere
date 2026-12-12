@@ -11,13 +11,38 @@ export const AIR_QUALITY_THRESHOLDS = {
 } as const;
 
 export const CITY_OPTIONS = [
-  '台中市',
+  '基隆市',
   '台北市',
   '新北市',
   '桃園市',
   '新竹市',
+  '新竹縣',
+  '苗栗縣',
+  '台中市',
+  '彰化縣',
+  '南投縣',
+  '雲林縣',
+  '嘉義市',
+  '嘉義縣',
   '台南市',
-  '高雄市'
+  '高雄市',
+  '屏東縣',
+  '宜蘭縣',
+  '花蓮縣',
+  '台東縣',
+  '澎湖縣',
+  '金門縣',
+  '連江縣'
+] as const;
+
+export const PURIFIER_PRESETS = [
+  '日系 H 牌（加濕清淨二合一）',
+  '日系 D 牌（二合一涼暖風款）',
+  '日系 P 牌（nanoe 除濕清淨款）',
+  '韓系 C 牌（雙層循環款）',
+  '韓系 L 牌（大白／雙層）',
+  '小米空氣淨化器',
+  '安麗逸新 SKY（單機實測）'
 ] as const;
 
 export const SCENARIO_OPTIONS: ReadonlyArray<{

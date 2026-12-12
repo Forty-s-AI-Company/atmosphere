@@ -106,6 +106,7 @@ export interface ReportFormState {
   district: string;
   brandAlias: string;
   filterAge: string;
+  testDate: string;
   odorDescription: string;
   flags: CaseFlags;
   stages: Record<StageRole, StageFormInput>;

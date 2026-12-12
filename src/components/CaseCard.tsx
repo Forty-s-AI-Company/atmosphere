@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Camera,
   MapPin,
   ShieldCheck,
   Trash2,
@@ -152,9 +153,19 @@ export function CaseCard({
           role="button"
           tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && onOpenLightbox(item)}
-          style={{ backgroundImage: `url("${activeCardImg}")` }}
-          className="relative sm:w-5/12 lg:w-1/2 shrink-0 h-44 sm:h-full cursor-pointer bg-cover bg-center bg-slate-900 transition-all duration-300"
+          style={
+            activeCardImg
+              ? { backgroundImage: `url("${activeCardImg}")` }
+              : undefined
+          }
+          className="relative sm:w-5/12 lg:w-1/2 shrink-0 h-44 sm:h-full cursor-pointer bg-cover bg-center bg-slate-900 flex items-center justify-center transition-all duration-300"
         >
+          {!activeCardImg && (
+            <div className="flex flex-col items-center gap-1.5 text-slate-400 text-xs font-bold">
+              <Camera className="w-7 h-7 opacity-60" />
+              <span>尚未上傳實拍照片</span>
+            </div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 
           <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-xs text-white text-xs font-extrabold border border-white/15 shadow-sm">

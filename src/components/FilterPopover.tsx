@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import type { FilterPillId, SortOption } from '../types/case';
 
 interface FilterPopoverProps {
@@ -53,38 +53,44 @@ export function FilterPopover({
             <label className="block text-[11px] font-extrabold text-slate-500 mb-1">
               📍 實測地區
             </label>
-            <select
-              value={selectedLocation}
-              onChange={(e) => {
-                onSelectLocation(e.target.value);
-                onClose();
-              }}
-              className="w-full min-h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800"
-            >
-              {locationOptions.map((loc) => (
-                <option key={loc} value={loc}>
-                  {loc}
-                </option>
-              ))}
-            </select>
+            <div className="relative flex items-center">
+              <select
+                value={selectedLocation}
+                onChange={(e) => {
+                  onSelectLocation(e.target.value);
+                  onClose();
+                }}
+                className="w-full min-h-[38px] appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-2.5 pr-7 py-1.5 text-xs font-bold text-slate-800"
+              >
+                {locationOptions.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2 pointer-events-none" />
+            </div>
           </div>
 
           <div>
             <label className="block text-[11px] font-extrabold text-slate-500 mb-1">
               🔥 震撼排序
             </label>
-            <select
-              value={sortBy}
-              onChange={(e) => {
-                onChangeSortBy(e.target.value as SortOption);
-                onClose();
-              }}
-              className="w-full min-h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800"
-            >
-              <option value="pm_desc">PM0.3 由高到低</option>
-              <option value="form_desc">甲醛 由高到低</option>
-              <option value="date_desc">最新實測日期</option>
-            </select>
+            <div className="relative flex items-center">
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  onChangeSortBy(e.target.value as SortOption);
+                  onClose();
+                }}
+                className="w-full min-h-[38px] appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-2.5 pr-7 py-1.5 text-xs font-bold text-slate-800"
+              >
+                <option value="pm_desc">PM0.3 由高到低</option>
+                <option value="form_desc">甲醛 由高到低</option>
+                <option value="date_desc">最新實測日期</option>
+              </select>
+              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2 pointer-events-none" />
+            </div>
           </div>
         </div>
 

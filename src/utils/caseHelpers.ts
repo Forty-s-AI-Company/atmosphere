@@ -1,5 +1,4 @@
 import { AIR_QUALITY_THRESHOLDS } from '../constants/airQuality';
-import { SAMPLE_PHOTOS } from '../data/samplePhotos';
 import type { CaseReporter, PartnerProfile } from '../types/auth';
 import type {
   AirPurifierCase,
@@ -54,11 +53,13 @@ export const deriveCaseSummary = (item: AirPurifierCase): CaseSummary => {
     cardBeforeImg:
       beforeStage?.evidenceImages.pm03 ??
       beforeStage?.evidenceImages.pm25AndHcho ??
-      SAMPLE_PHOTOS.laserHigh,
+      item.filterComparison?.beforeImg ??
+      '',
     cardAfterImg:
       afterStage?.evidenceImages.pm03 ??
       afterStage?.evidenceImages.pm25AndHcho ??
-      SAMPLE_PHOTOS.amwayZeroPm03
+      item.filterComparison?.afterImg ??
+      ''
   };
 };
 
@@ -225,7 +226,7 @@ export const buildCaseFromForm = (
     odorDescription,
     flags: { ...form.flags },
     tags,
-    testDate: new Date().toISOString().split('T')[0],
+    testDate: form.testDate || new Date().toISOString().split('T')[0],
     stages,
     filterComparison: hasFilterImages
       ? {

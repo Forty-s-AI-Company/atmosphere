@@ -1,4 +1,4 @@
-import { ArrowUpDown, MapPin } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, MapPin } from 'lucide-react';
 import { AIR_QUALITY_THRESHOLDS } from '../constants/airQuality';
 import type { FilterPillId, SortOption } from '../types/case';
 
@@ -63,7 +63,7 @@ export function FilterSidebar({
             <select
               value={selectedLocation}
               onChange={(e) => onSelectLocation(e.target.value)}
-              className="w-full min-h-[38px] bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs font-bold text-slate-800"
+              className="w-full min-h-[38px] appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-1.5 text-xs font-bold text-slate-800"
             >
               {locationOptions.map((loc) => (
                 <option key={loc} value={loc}>
@@ -71,6 +71,7 @@ export function FilterSidebar({
                 </option>
               ))}
             </select>
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 pointer-events-none" />
           </div>
         </div>
 
@@ -84,12 +85,13 @@ export function FilterSidebar({
             <select
               value={sortBy}
               onChange={(e) => onChangeSortBy(e.target.value as SortOption)}
-              className="w-full min-h-[38px] bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs font-bold text-slate-800"
+              className="w-full min-h-[38px] appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-1.5 text-xs font-bold text-slate-800"
             >
               <option value="pm_desc">PM0.3 由高到低</option>
               <option value="form_desc">甲醛 由高到低</option>
               <option value="date_desc">最新實測日期</option>
             </select>
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 pointer-events-none" />
           </div>
         </div>
 
