@@ -41,8 +41,7 @@ export const PURIFIER_PRESETS = [
   '日系 P 牌（nanoe 除濕清淨款）',
   '韓系 C 牌（雙層循環款）',
   '韓系 L 牌（大白／雙層）',
-  '小米空氣淨化器',
-  '安麗逸新 SKY（單機實測）'
+  '小米空氣淨化器'
 ] as const;
 
 export const SCENARIO_OPTIONS: ReadonlyArray<{

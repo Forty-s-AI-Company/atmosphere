@@ -247,6 +247,29 @@ export function ReportModal({
     }
   };
 
+  const isAmwayOnly = form.scenario === 'amway_only';
+
+  const handleSelectScenario = (scenario: ReportFormState['scenario']) => {
+    setForm((prev) => {
+      if (scenario === 'amway_only') {
+        return {
+          ...prev,
+          scenario,
+          brandAlias: '安麗逸新 SKY（單機前後實測）',
+          flags: { ...prev.flags, filterIsNew: false }
+        };
+      }
+      return {
+        ...prev,
+        scenario,
+        brandAlias:
+          prev.brandAlias === '安麗逸新 SKY（單機前後實測）'
+            ? ''
+            : prev.brandAlias
+      };
+    });
+  };
+
   const visibleRoles: StageRole[] =
     form.scenario === 'three_stage'
       ? ['baseline', 'competitor_or_before', 'amway_after']
@@ -382,7 +405,7 @@ export function ReportModal({
                 <button
                   type="button"
                   key={sc.id}
-                  onClick={() => setForm({ ...form, scenario: sc.id })}
+                  onClick={() => handleSelectScenario(sc.id)}
                   className={`p-2.5 rounded-xl border text-left transition ${
                     form.scenario === sc.id
                       ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
@@ -442,16 +465,18 @@ export function ReportModal({
 
               <div>
                 <label className="block font-bold text-slate-600 mb-1">
-                  濾網使用時間
+                  {isAmwayOnly ? '機型狀態 / 使用天數' : '濾網使用時間'}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={!isAmwayOnly}
                   value={form.filterAge}
                   onChange={(e) =>
                     setForm({ ...form, filterAge: e.target.value })
                   }
-                  placeholder="例：使用約 6 個月"
+                  placeholder={
+                    isAmwayOnly ? '例：新機進駐滿 30 天' : '例：使用約 6 個月'
+                  }
                   className={inputBaseClass}
                 />
               </div>
@@ -472,37 +497,46 @@ export function ReportModal({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block font-bold text-slate-600">
-                品牌與機型代稱
-              </label>
-              <input
-                type="text"
-                required
-                value={form.brandAlias}
-                onChange={(e) =>
-                  setForm({ ...form, brandAlias: e.target.value })
-                }
-                placeholder="例：日系 P 牌（nanoe 除濕清淨款）或點下方快選"
-                className={inputBaseClass}
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {PURIFIER_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setForm({ ...form, brandAlias: preset })}
-                    className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${
-                      form.brandAlias === preset
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
+            {!isAmwayOnly ? (
+              <div className="space-y-1.5">
+                <label className="block font-bold text-slate-600">
+                  他牌機型與品牌代稱
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.brandAlias}
+                  onChange={(e) =>
+                    setForm({ ...form, brandAlias: e.target.value })
+                  }
+                  placeholder="例：日系 P 牌（nanoe 除濕清淨款）或點下方快選"
+                  className={inputBaseClass}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {PURIFIER_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setForm({ ...form, brandAlias: preset })}
+                      className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${
+                        form.brandAlias === preset
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-bold flex items-center justify-between gap-2">
+                <span>實測機型：安麗逸新 SKY（單機過濾前後實測）</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-black shrink-0">
+                  無他牌對照
+                </span>
+              </div>
+            )}
 
             <div>
               <label className="block font-bold text-slate-600 mb-1">
@@ -514,7 +548,11 @@ export function ReportModal({
                 onChange={(e) =>
                   setForm({ ...form, odorDescription: e.target.value })
                 }
-                placeholder="例：出風口有潮濕霉味、新裝潢木作刺鼻味"
+                placeholder={
+                  isAmwayOnly
+                    ? '例：養貓家庭異味淨化、密閉臥室實測'
+                    : '例：出風口有潮濕霉味、新裝潢木作刺鼻味'
+                }
                 className={inputBaseClass}
               />
             </div>
@@ -531,21 +569,27 @@ export function ReportModal({
                     })
                   }
                 />
-                <span>🤢 出風口有酸味/霉味</span>
+                <span>
+                  {isAmwayOnly
+                    ? '🤢 室內原本有異味/霉味'
+                    : '🤢 出風口有酸味/霉味'}
+                </span>
               </label>
-              <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.flags.filterIsNew}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      flags: { ...form.flags, filterIsNew: e.target.checked }
-                    })
-                  }
-                />
-                <span>🆕 剛換新濾網仍超標</span>
-              </label>
+              {!isAmwayOnly && (
+                <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.flags.filterIsNew}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        flags: { ...form.flags, filterIsNew: e.target.checked }
+                      })
+                    }
+                  />
+                  <span>🆕 剛換新濾網仍超標</span>
+                </label>
+              )}
               <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"

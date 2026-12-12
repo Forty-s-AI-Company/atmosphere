@@ -118,8 +118,13 @@ export const buildCaseFromForm = (
   existingId?: string
 ): AirPurifierCase => {
   const district = form.district.trim() || '市區';
-  const brandAlias = form.brandAlias.trim() || '市售清淨機實測';
-  const filterAge = form.filterAge.trim() || '使用約半年';
+  const brandAlias =
+    form.scenario === 'amway_only'
+      ? '安麗逸新 SKY（單機前後實測）'
+      : form.brandAlias.trim() || '市售清淨機實測';
+  const filterAge =
+    form.filterAge.trim() ||
+    (form.scenario === 'amway_only' ? '單機前後實測' : '使用約半年');
   const caseId = existingId || `case-${Date.now()}`;
   const stages: TestStage[] = [];
 
@@ -197,14 +202,26 @@ export const buildCaseFromForm = (
   const tags: string[] = [];
   if (form.scenario === 'three_stage') tags.push('#三階段完整實測');
   if (form.scenario === 'amway_only') tags.push('#逸新單機前後對比');
-  if (form.flags.hasOdor) tags.push('#出風口有酸味/霉味');
-  if (form.flags.filterIsNew) tags.push('#剛換新濾網仍超標');
+  if (form.flags.hasOdor) {
+    tags.push(
+      form.scenario === 'amway_only' ? '#室內異味淨化' : '#出風口有酸味/霉味'
+    );
+  }
+  if (form.scenario !== 'amway_only' && form.flags.filterIsNew) {
+    tags.push('#剛換新濾網仍超標');
+  }
   if (form.flags.isPetOrAllergy) tags.push('#家有毛孩/過敏兒');
   if (tags.length === 0) tags.push('#出風口實測見證');
 
   const odorDescription =
     form.odorDescription.trim() ||
-    (form.flags.hasOdor ? '出風口有明顯異味' : '無明顯異味');
+    (form.flags.hasOdor
+      ? form.scenario === 'amway_only'
+        ? '室內異味淨化前後實測'
+        : '出風口有明顯異味'
+      : form.scenario === 'amway_only'
+      ? '逸新單機室內淨化實測'
+      : '無明顯異味');
 
   const hasFilterImages = Boolean(
     form.filterComparison.beforeImg && form.filterComparison.afterImg
