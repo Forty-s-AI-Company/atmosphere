@@ -1,11 +1,21 @@
-import { Activity, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
+import {
+  Activity,
+  ChevronDown,
+  ClipboardList,
+  SlidersHorizontal,
+  X
+} from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { PartnerProfile } from '../types/auth';
 
 interface AppHeaderProps {
   isCompactDevice: boolean;
   filterPopoverOpen: boolean;
   activeFilterCount: number;
   forceLandscape: boolean;
+  currentPartner: PartnerProfile | null;
+  myReportCount: number;
+  onOpenMyReports: () => void;
   onToggleFilterPopover: () => void;
   onExitLandscape: () => void;
   filterPopoverSlot?: ReactNode;
@@ -16,6 +26,9 @@ export function AppHeader({
   filterPopoverOpen,
   activeFilterCount,
   forceLandscape,
+  currentPartner,
+  myReportCount,
+  onOpenMyReports,
   onToggleFilterPopover,
   onExitLandscape,
   filterPopoverSlot
@@ -33,18 +46,35 @@ export function AppHeader({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {currentPartner && (
+          <button
+            type="button"
+            onClick={onOpenMyReports}
+            title="管理我的實測上傳紀錄"
+            className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold flex items-center gap-1 shadow-xs transition"
+          >
+            <ClipboardList className="w-3.5 h-3.5 shrink-0 text-sky-600" />
+            <span className="hidden sm:inline">我的上傳</span>
+            <span className="sm:hidden">我的</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-black leading-none">
+              {myReportCount}
+            </span>
+          </button>
+        )}
+
         {isCompactDevice && (
           <button
             type="button"
             onClick={onToggleFilterPopover}
-            className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition shadow-xs ${
+            className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition shadow-xs ${
               filterPopoverOpen || activeFilterCount > 0
                 ? 'bg-slate-900 text-white'
                 : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-            <span>條件篩選與排序</span>
+            <span className="hidden sm:inline">條件篩選與排序</span>
+            <span className="sm:hidden">篩選</span>
             {activeFilterCount > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none">
                 {activeFilterCount}

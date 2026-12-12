@@ -1,4 +1,5 @@
 import {
+  ClipboardList,
   Laptop,
   LogIn,
   LogOut,
@@ -24,6 +25,8 @@ interface SettingsModalProps {
   isContainedInFrame: boolean;
   cloudReady: boolean;
   currentPartner: PartnerProfile | null;
+  myReportCount: number;
+  onOpenMyReports: () => void;
   onOpenAuth: (tab: AuthTab) => void;
   onLogout: () => void;
   onSelectViewport: (mode: ViewportMode) => void;
@@ -46,6 +49,8 @@ export function SettingsModal({
   isContainedInFrame,
   cloudReady,
   currentPartner,
+  myReportCount,
+  onOpenMyReports,
   onOpenAuth,
   onLogout,
   onSelectViewport,
@@ -92,28 +97,42 @@ export function SettingsModal({
           <div className="space-y-2">
             <div className="font-black text-slate-800">夥伴帳號</div>
             {currentPartner ? (
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 font-black text-emerald-900">
-                    <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="truncate">{currentPartner.name}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-white text-emerald-700 border border-emerald-200 text-[10px] font-mono">
-                      {currentPartner.partnerId}
-                    </span>
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 font-black text-emerald-900">
+                      <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="truncate">{currentPartner.name}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-emerald-700 border border-emerald-200 text-[10px] font-mono">
+                        {currentPartner.partnerId}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-emerald-700 mt-0.5 truncate">
+                      {currentPartner.lineUrl
+                        ? '已綁定個人 LINE 加好友連結'
+                        : '未填寫 LINE 加好友連結'}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-emerald-700 mt-0.5 truncate">
-                    {currentPartner.lineUrl
-                      ? '已綁定個人 LINE 加好友連結'
-                      : '未填寫 LINE 加好友連結'}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-red-50 text-slate-700 hover:text-red-600 border border-slate-200 font-bold flex items-center gap-1 shrink-0 transition"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>登出</span>
+                  </button>
                 </div>
+
                 <button
                   type="button"
-                  onClick={onLogout}
-                  className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-red-50 text-slate-700 hover:text-red-600 border border-slate-200 font-bold flex items-center gap-1 shrink-0 transition"
+                  onClick={() => {
+                    onClose();
+                    onOpenMyReports();
+                  }}
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-sky-800 border border-emerald-200 font-black flex items-center justify-center gap-1.5 transition"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>登出</span>
+                  <ClipboardList className="w-3.5 h-3.5 text-sky-600" />
+                  <span>管理我的實測紀錄（{myReportCount} 筆）</span>
                 </button>
               </div>
             ) : (

@@ -4,7 +4,8 @@ import { INITIAL_CASES } from '../data/initialCases';
 import {
   createCloudCase,
   deleteCloudCase,
-  fetchCloudCases
+  fetchCloudCases,
+  updateCloudCase
 } from '../services/caseService';
 import type {
   AirPurifierCase,
@@ -77,6 +78,17 @@ export function useAirCases() {
       setCases((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
       setSelectedLocation('全部地區');
       setActivePill('all');
+      return saved;
+    },
+    [cloudReady]
+  );
+
+  const updateCase = useCallback(
+    async (updatedCase: AirPurifierCase) => {
+      const saved = cloudReady ? await updateCloudCase(updatedCase) : updatedCase;
+      setCases((prev) =>
+        prev.map((item) => (item.id === saved.id ? saved : item))
+      );
       return saved;
     },
     [cloudReady]
@@ -215,6 +227,7 @@ export function useAirCases() {
     filteredAndSortedCases,
     databaseStats,
     addCase,
+    updateCase,
     deleteCase,
     resetToDefaultCases,
     resetFilters

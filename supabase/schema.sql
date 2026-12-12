@@ -316,12 +316,66 @@ begin
 end;
 $$;
 
+-- 9.5 安全 RPC：編輯本人發布的實測案例
+create or replace function public.update_air_case(
+  p_token text,
+  p_case_id text,
+  p_case jsonb
+)
+returns public.air_cases
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_partner public.partners%rowtype;
+  v_updated public.air_cases%rowtype;
+begin
+  select p.* into v_partner
+  from public.partner_sessions s
+  join public.partners p on p.partner_id = s.partner_id
+  where s.token = p_token
+    and s.expires_at > now();
+
+  if not found then
+    raise exception '登入已過期或無效，請重新登入夥伴帳號';
+  end if;
+
+  update public.air_cases
+  set
+    scenario = p_case->>'scenario',
+    city = p_case->'location'->>'city',
+    district = p_case->'location'->>'district',
+    brand_alias = p_case->>'brandAlias',
+    filter_age = p_case->>'filterAge',
+    odor_description = p_case->>'odorDescription',
+    flags = coalesce(p_case->'flags', '{}'::jsonb),
+    tags = coalesce(p_case->'tags', '[]'::jsonb),
+    test_date = coalesce((p_case->>'testDate')::date, test_date),
+    stages = coalesce(p_case->'stages', '[]'::jsonb),
+    filter_comparison = p_case->'filterComparison',
+    reporter_name = v_partner.name,
+    reporter_line_url = v_partner.line_url
+  where id = p_case_id
+    and reporter_partner_id = v_partner.partner_id
+    and is_default_sample = false
+  returning * into v_updated;
+
+  if not found then
+    raise exception '找不到此實測案例或您無編輯權限';
+  end if;
+
+  return v_updated;
+end;
+$$;
+
 -- 10. 開放前端呼叫安全 RPC
 grant execute on function public.register_partner(text, text, text, text) to anon, authenticated;
 grant execute on function public.login_partner(text, text) to anon, authenticated;
 grant execute on function public.logout_partner(text) to anon, authenticated;
 grant execute on function public.get_partner_by_token(text) to anon, authenticated;
 grant execute on function public.create_air_case(text, jsonb) to anon, authenticated;
+grant execute on function public.update_air_case(text, text, jsonb) to anon, authenticated;
 grant execute on function public.delete_air_case(text, text) to anon, authenticated;
 
 -- 11. 實測照片 Storage Bucket（公開讀取、限制 5MB 與圖片格式）

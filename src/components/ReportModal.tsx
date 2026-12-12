@@ -22,7 +22,7 @@ import type {
   StageFormInput,
   StageRole
 } from '../types/case';
-import { buildCaseFromForm } from '../utils/caseHelpers';
+import { buildCaseFromForm, caseToFormState } from '../utils/caseHelpers';
 import { readAndCompressImage } from '../utils/imageUpload';
 import {
   detectCurrentTaiwanLocation,
@@ -31,7 +31,8 @@ import {
 
 interface ReportModalProps {
   currentPartner: PartnerProfile | null;
-  onSubmitCase: (created: AirPurifierCase) => Promise<void>;
+  editingCase?: AirPurifierCase | null;
+  onSubmitCase: (saved: AirPurifierCase) => Promise<void>;
   onNotify: (msg: string) => void;
   onClose: () => void;
 }
@@ -126,12 +127,16 @@ function ImageUploadSlot({
 
 export function ReportModal({
   currentPartner,
+  editingCase,
   onSubmitCase,
   onNotify,
   onClose
 }: ReportModalProps) {
+  const isEditMode = Boolean(editingCase);
   const [submitTab, setSubmitTab] = useState<EvidenceTab>('pm25_hcho');
-  const [form, setForm] = useState<ReportFormState>(createInitialFormState);
+  const [form, setForm] = useState<ReportFormState>(() =>
+    editingCase ? caseToFormState(editingCase) : createInitialFormState()
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
 
@@ -227,8 +232,12 @@ export function ReportModal({
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const created = buildCaseFromForm(form, currentPartner);
-      await onSubmitCase(created);
+      const payload = buildCaseFromForm(
+        form,
+        currentPartner,
+        editingCase?.id
+      );
+      await onSubmitCase(payload);
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : '發布失敗，請稍後再試'
@@ -327,7 +336,7 @@ export function ReportModal({
           <div className="flex items-center gap-2 min-w-0">
             <PlusCircle className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="text-sm font-black truncate">
-              夥伴現場實測回報
+              {isEditMode ? '編輯實測紀錄' : '夥伴現場實測回報'}
               {currentPartner
                 ? `（${currentPartner.name}・${currentPartner.partnerId}）`
                 : ''}
@@ -782,7 +791,13 @@ export function ReportModal({
               disabled={isSubmitting}
               className="flex-1 min-h-[42px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-xs py-2.5 rounded-xl shadow-sm"
             >
-              {isSubmitting ? '上傳與發布中...' : '立即發布至實測資料庫'}
+              {isSubmitting
+                ? isEditMode
+                  ? '儲存更新中...'
+                  : '上傳與發布中...'
+                : isEditMode
+                ? '儲存修改並更新'
+                : '立即發布至實測資料庫'}
             </button>
             <button
               type="button"

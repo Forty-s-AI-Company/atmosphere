@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, Plus, Settings } from 'lucide-react';
 import { AppHeader } from './components/AppHeader';
 import { AuthModal, type AuthTab } from './components/AuthModal';
@@ -6,6 +6,7 @@ import { CaseCard } from './components/CaseCard';
 import { ComparisonLightbox } from './components/ComparisonLightbox';
 import { FilterPopover } from './components/FilterPopover';
 import { FilterSidebar } from './components/FilterSidebar';
+import { MyReportsModal } from './components/MyReportsModal';
 import { PortraitOverlay } from './components/PortraitOverlay';
 import { ReportModal } from './components/ReportModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -26,12 +27,28 @@ export default function App() {
   const [lightboxCase, setLightboxCase] = useState<AirPurifierCase | null>(null);
   const [lightboxTab, setLightboxTab] = useState<EvidenceTab>('pm25_hcho');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingCase, setEditingCase] = useState<AirPurifierCase | null>(null);
+  const [showMyReportsModal, setShowMyReportsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authInitialTab, setAuthInitialTab] = useState<AuthTab>('register');
   const [authPromptNotice, setAuthPromptNotice] = useState('');
   const [pendingAddAfterAuth, setPendingAddAfterAuth] = useState(false);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
+
+  const myUploadedCases = useMemo(() => {
+    const partnerId = partnerAuth.currentPartner?.partnerId;
+    if (!partnerId) return [];
+    return airCases.cases
+      .filter(
+        (item) =>
+          !item.isDefaultSample && item.reporter?.partnerId === partnerId
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.testDate).getTime() - new Date(a.testDate).getTime()
+      );
+  }, [airCases.cases, partnerAuth.currentPartner]);
 
   const handleToggleSwap = (id: string) => {
     setSwappedCards((prev) => ({
@@ -43,6 +60,12 @@ export default function App() {
   const handleOpenLightbox = (item: AirPurifierCase) => {
     setLightboxTab(getFirstAvailableTab(item));
     setLightboxCase(item);
+  };
+
+  const handleEditCase = (item: AirPurifierCase) => {
+    setShowMyReportsModal(false);
+    setEditingCase(item);
+    setShowAddModal(true);
   };
 
   const handleDeleteCase = async (id: string) => {
@@ -60,6 +83,7 @@ export default function App() {
   };
 
   const handleClickAdd = () => {
+    setEditingCase(null);
     if (partnerAuth.isAuthenticated) {
       setShowAddModal(true);
       return;
@@ -101,9 +125,12 @@ export default function App() {
       isContainedInFrame={isFrameVisible}
       cloudReady={airCases.cloudReady}
       currentPartner={partnerAuth.currentPartner}
+      myReportCount={myUploadedCases.length}
+      onOpenMyReports={() => setShowMyReportsModal(true)}
       onOpenAuth={handleOpenAuthFromSettings}
       onLogout={async () => {
         await partnerAuth.logout();
+        setShowMyReportsModal(false);
         showToast('👋 已登出夥伴帳號');
       }}
       onSelectViewport={(mode) => {
@@ -118,6 +145,20 @@ export default function App() {
       onClose={() => setShowSettingsModal(false)}
     />
   );
+
+  const myReportsNode =
+    showMyReportsModal && partnerAuth.currentPartner && (
+      <MyReportsModal
+        currentPartner={partnerAuth.currentPartner}
+        myCases={myUploadedCases}
+        isContainedInFrame={isFrameVisible}
+        onViewCase={(item) => handleOpenLightbox(item)}
+        onEditCase={handleEditCase}
+        onDeleteCase={handleDeleteCase}
+        onCreateNew={handleClickAdd}
+        onClose={() => setShowMyReportsModal(false)}
+      />
+    );
 
   const authNode = showAuthModal && (
     <AuthModal
@@ -136,6 +177,7 @@ export default function App() {
         );
         if (pendingAddAfterAuth) {
           setPendingAddAfterAuth(false);
+          setEditingCase(null);
           setShowAddModal(true);
         }
       }}
@@ -240,6 +282,9 @@ export default function App() {
               filterPopoverOpen={filterPopoverOpen}
               activeFilterCount={airCases.activeFilterCount}
               forceLandscape={viewport.forceLandscape}
+              currentPartner={partnerAuth.currentPartner}
+              myReportCount={myUploadedCases.length}
+              onOpenMyReports={() => setShowMyReportsModal(true)}
               onToggleFilterPopover={() => setFilterPopoverOpen((prev) => !prev)}
               onExitLandscape={viewport.exitLandscape}
               filterPopoverSlot={
@@ -296,18 +341,20 @@ export default function App() {
                 ) : (
                   <div className="h-full flex flex-col gap-4 max-w-6xl mx-auto">
                     {airCases.filteredAndSortedCases.map((item) => {
-                      const isOwner =
-                        !item.reporter ||
-                        item.reporter.partnerId ===
-                          partnerAuth.currentPartner?.partnerId;
+                      const isOwner = Boolean(
+                        partnerAuth.currentPartner &&
+                          item.reporter?.partnerId ===
+                            partnerAuth.currentPartner.partnerId
+                      );
                       return (
                         <CaseCard
                           key={item.id}
                           item={item}
                           isSwapped={Boolean(swappedCards[item.id])}
-                          canDelete={!item.isDefaultSample && isOwner}
+                          canManage={!item.isDefaultSample && isOwner}
                           onToggleSwap={handleToggleSwap}
                           onOpenLightbox={handleOpenLightbox}
+                          onEdit={handleEditCase}
                           onDelete={handleDeleteCase}
                         />
                       );
@@ -318,6 +365,7 @@ export default function App() {
             </div>
 
             {isFrameVisible && floatingActionsNode}
+            {isFrameVisible && myReportsNode}
             {isFrameVisible && lightboxNode}
             {isFrameVisible && settingsNode}
             {isFrameVisible && authNode}
@@ -326,6 +374,7 @@ export default function App() {
       </div>
 
       {!isFrameVisible && floatingActionsNode}
+      {!isFrameVisible && myReportsNode}
       {!isFrameVisible && lightboxNode}
       {!isFrameVisible && settingsNode}
       {!isFrameVisible && authNode}
@@ -333,13 +382,27 @@ export default function App() {
       {showAddModal && (
         <ReportModal
           currentPartner={partnerAuth.currentPartner}
-          onSubmitCase={async (created) => {
-            await airCases.addCase(created);
-            setShowAddModal(false);
-            showToast('✅ 已發布多階段實測案例！可點擊「🔍 放大對比」檢視分頁');
+          editingCase={editingCase}
+          onSubmitCase={async (saved) => {
+            if (editingCase) {
+              const updated = await airCases.updateCase(saved);
+              if (lightboxCase?.id === updated.id) {
+                setLightboxCase(updated);
+              }
+              setShowAddModal(false);
+              setEditingCase(null);
+              showToast('✅ 已更新實測案例內容');
+            } else {
+              await airCases.addCase(saved);
+              setShowAddModal(false);
+              showToast('✅ 已發布多階段實測案例！可點擊「🔍 放大對比」檢視分頁');
+            }
           }}
           onNotify={showToast}
-          onClose={() => setShowAddModal(false)}
+          onClose={() => {
+            setShowAddModal(false);
+            setEditingCase(null);
+          }}
         />
       )}
     </div>

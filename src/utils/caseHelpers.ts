@@ -114,12 +114,13 @@ export const computeDatabaseStats = (cases: AirPurifierCase[]) => {
 /** 將填報表單轉換為正規化 AirPurifierCase */
 export const buildCaseFromForm = (
   form: ReportFormState,
-  reporter?: PartnerProfile | null
+  reporter?: PartnerProfile | null,
+  existingId?: string
 ): AirPurifierCase => {
   const district = form.district.trim() || '市區';
   const brandAlias = form.brandAlias.trim() || '市售清淨機實測';
   const filterAge = form.filterAge.trim() || '使用約半年';
-  const caseId = `case-${Date.now()}`;
+  const caseId = existingId || `case-${Date.now()}`;
   const stages: TestStage[] = [];
 
   if (form.scenario === 'three_stage') {
@@ -236,5 +237,53 @@ export const buildCaseFromForm = (
       : null,
     isDefaultSample: false,
     reporter: caseReporter
+  };
+};
+
+const stageToFormInput = (stage?: TestStage) => ({
+  pm25:
+    stage?.metrics.pm25 !== null && stage?.metrics.pm25 !== undefined
+      ? String(stage.metrics.pm25)
+      : '',
+  formaldehyde:
+    stage?.metrics.formaldehyde !== null &&
+    stage?.metrics.formaldehyde !== undefined
+      ? String(stage.metrics.formaldehyde)
+      : '',
+  pm25Img: stage?.evidenceImages.pm25AndHcho ?? '',
+  pm03:
+    stage?.metrics.pm03 !== null && stage?.metrics.pm03 !== undefined
+      ? String(stage.metrics.pm03)
+      : '',
+  pm03Img: stage?.evidenceImages.pm03 ?? ''
+});
+
+/** 將既有案件反轉為表單編輯初始值 */
+export const caseToFormState = (item: AirPurifierCase): ReportFormState => {
+  const s0 = findStageByRole(item.stages, 'baseline');
+  const s1 =
+    findStageByRole(item.stages, 'competitor_or_before') ?? item.stages[0];
+  const s2 =
+    findStageByRole(item.stages, 'amway_after') ??
+    item.stages[item.stages.length - 1];
+
+  return {
+    scenario: item.scenario,
+    city: item.location.city,
+    district: item.location.district,
+    brandAlias: item.brandAlias,
+    filterAge: item.filterAge,
+    testDate: item.testDate,
+    odorDescription: item.odorDescription,
+    flags: { ...item.flags },
+    stages: {
+      baseline: stageToFormInput(s0),
+      competitor_or_before: stageToFormInput(s1),
+      amway_after: stageToFormInput(s2)
+    },
+    filterComparison: {
+      beforeImg: item.filterComparison?.beforeImg ?? '',
+      afterImg: item.filterComparison?.afterImg ?? ''
+    }
   };
 };

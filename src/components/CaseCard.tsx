@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   Camera,
   MapPin,
+  Pencil,
   ShieldCheck,
   Trash2,
   ZoomIn
@@ -14,9 +16,10 @@ import { deriveCaseSummary } from '../utils/caseHelpers';
 interface CaseCardProps {
   item: AirPurifierCase;
   isSwapped: boolean;
-  canDelete: boolean;
+  canManage: boolean;
   onToggleSwap: (id: string) => void;
   onOpenLightbox: (item: AirPurifierCase) => void;
+  onEdit: (item: AirPurifierCase) => void;
   onDelete: (id: string) => void;
 }
 
@@ -123,11 +126,13 @@ function MetricTile({
 export function CaseCard({
   item,
   isSwapped,
-  canDelete,
+  canManage,
   onToggleSwap,
   onOpenLightbox,
+  onEdit,
   onDelete
 }: CaseCardProps) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const summary = deriveCaseSummary(item);
   const activeCardImg = isSwapped
     ? summary.cardAfterImg
@@ -173,18 +178,52 @@ export function CaseCard({
             {summary.fullLocation}
           </div>
 
-          {canDelete && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(item.id);
-              }}
-              title="刪除此筆實測案例"
-              className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-slate-950/80 hover:bg-red-600 text-white border border-white/15 transition"
+          {canManage && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-2.5 right-2.5 flex items-center gap-1.5"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+              {!confirmingDelete ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onEdit(item)}
+                    title="編輯此筆實測案例"
+                    className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-sky-600 text-white border border-white/15 transition"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(true)}
+                    title="刪除此筆實測案例"
+                    className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-red-600 text-white border border-white/15 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : (
+                <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-lg border border-red-400/50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmingDelete(false);
+                      onDelete(item.id);
+                    }}
+                    className="px-2 py-0.5 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-black"
+                  >
+                    確定刪除
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(false)}
+                    className="px-1.5 py-0.5 rounded bg-slate-700 text-slate-200 text-[10px] font-bold"
+                  >
+                    取消
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">

@@ -187,6 +187,35 @@ export const createCloudCase = async (
   return mapDbRowToCase(data as DbAirCaseRow);
 };
 
+export const updateCloudCase = async (
+  updatedCase: AirPurifierCase
+): Promise<AirPurifierCase> => {
+  if (!isSupabaseConfigured || !supabase) {
+    return updatedCase;
+  }
+
+  const token = getCurrentSessionToken();
+  if (!token) {
+    throw new Error('請先登入夥伴帳號再編輯實測紀錄');
+  }
+
+  const preparedCase = await uploadCaseMedia(updatedCase);
+  const { data, error } = await supabase.rpc('update_air_case', {
+    p_token: token,
+    p_case_id: updatedCase.id,
+    p_case: preparedCase
+  });
+
+  if (error) {
+    if (error.code === 'PGRST202' || error.message.includes('update_air_case')) {
+      throw new Error('Supabase 尚未部署 update_air_case 函式，請先執行最新 schema.sql');
+    }
+    throw new Error(error.message || '更新雲端實測紀錄失敗');
+  }
+
+  return mapDbRowToCase(data as DbAirCaseRow);
+};
+
 export const deleteCloudCase = async (caseId: string): Promise<boolean> => {
   if (!isSupabaseConfigured || !supabase) {
     return true;
