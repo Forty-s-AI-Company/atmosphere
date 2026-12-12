@@ -56,7 +56,7 @@ export function MyReportsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
+        className="w-full max-w-2xl max-h-[90dvh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
       >
         {/* 標題列 */}
         <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">

@@ -105,7 +105,7 @@ export function SettingsModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-md max-h-[90vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
+          className="w-full max-w-md max-h-[90dvh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
         >
           <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
@@ -122,7 +122,7 @@ export function SettingsModal({
             </button>
           </div>
 
-          <div className="p-4 space-y-4 text-xs overflow-y-auto">
+          <div className="flex-1 min-h-0 p-4 space-y-4 text-xs overflow-y-auto">
             {/* 夥伴帳號狀態與專屬分享連結 */}
             <div className="space-y-2">
               <div className="font-black text-slate-800">夥伴帳號</div>

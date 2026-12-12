@@ -102,7 +102,7 @@ export function AuthModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-md max-h-[92vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
+          className="w-full max-w-md max-h-[92dvh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
         >
           {/* 頂部標題 */}
           <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
@@ -120,7 +120,7 @@ export function AuthModal({
             </button>
           </div>
 
-          <div className="p-4 overflow-y-auto space-y-3.5 text-xs">
+          <div className="flex-1 min-h-0 p-4 overflow-y-auto space-y-3.5 text-xs">
             {promptNotice && (
               <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-sky-800 font-bold">
                 {promptNotice}
@@ -162,7 +162,11 @@ export function AuthModal({
             )}
 
             {activeTab === 'register' ? (
-              <form onSubmit={handleRegisterSubmit} className="space-y-3">
+              <form
+                id="auth-register-form"
+                onSubmit={handleRegisterSubmit}
+                className="space-y-3"
+              >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">
@@ -290,25 +294,13 @@ export function AuthModal({
                   />
                 </div>
 
-                <div className="pt-1 flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="flex-1 min-h-[42px] rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black transition shadow-xs"
-                  >
-                    {isSubmitting ? '送出註冊中...' : '送出註冊並登入'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="min-h-[42px] px-4 rounded-xl border border-slate-200 font-bold text-slate-600"
-                  >
-                    取消
-                  </button>
-                </div>
               </form>
             ) : (
-              <form onSubmit={handleLoginSubmit} className="space-y-3">
+              <form
+                id="auth-login-form"
+                onSubmit={handleLoginSubmit}
+                className="space-y-3"
+              >
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
                     夥伴編號（帳號）
@@ -361,24 +353,40 @@ export function AuthModal({
                   </div>
                 </div>
 
-                <div className="pt-1 flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="flex-1 min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-black transition shadow-xs"
-                  >
-                    {isSubmitting ? '登入中...' : '登入夥伴帳號'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="min-h-[42px] px-4 rounded-xl border border-slate-200 font-bold text-slate-600"
-                  >
-                    取消
-                  </button>
-                </div>
               </form>
             )}
+          </div>
+
+          <div className="shrink-0 px-4 py-2.5 border-t border-slate-100 bg-white flex gap-2 text-xs">
+            <button
+              type="submit"
+              form={
+                activeTab === 'register'
+                  ? 'auth-register-form'
+                  : 'auth-login-form'
+              }
+              disabled={isSubmitting}
+              className={`flex-1 min-h-[40px] rounded-xl disabled:opacity-60 text-white font-black transition shadow-xs ${
+                activeTab === 'register'
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-slate-900 hover:bg-slate-800'
+              }`}
+            >
+              {isSubmitting
+                ? activeTab === 'register'
+                  ? '送出註冊中...'
+                  : '登入中...'
+                : activeTab === 'register'
+                ? '送出註冊並登入'
+                : '登入夥伴帳號'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[40px] px-4 rounded-xl border border-slate-200 font-bold text-slate-600"
+            >
+              取消
+            </button>
           </div>
         </div>
       </div>

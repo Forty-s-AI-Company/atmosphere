@@ -34,7 +34,7 @@ export function FilterPopover({
         onClick={onClose}
         className="fixed inset-0 bg-slate-950/35 backdrop-blur-[1px] z-30"
       />
-      <div className="absolute top-14 right-3 left-3 sm:left-auto sm:w-[440px] bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 z-40 space-y-3.5">
+      <div className="absolute top-14 right-3 left-3 sm:left-auto sm:w-[440px] max-h-[calc(100dvh-4.5rem)] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 z-40 space-y-3.5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2">
           <span className="text-xs font-black text-slate-900">
             條件篩選與排序（選擇後自動縮回）

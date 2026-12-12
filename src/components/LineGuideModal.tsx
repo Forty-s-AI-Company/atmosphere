@@ -21,9 +21,9 @@ export function LineGuideModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden"
+        className="w-full max-w-sm max-h-[90dvh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
       >
-        <div className="px-4 py-3 bg-emerald-600 text-white flex items-center justify-between">
+        <div className="px-4 py-3 bg-emerald-600 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <HelpCircle className="w-4 h-4 shrink-0" />
             <span className="text-sm font-black">個人 LINE 取得連結方法</span>
@@ -38,7 +38,7 @@ export function LineGuideModal({
           </button>
         </div>
 
-        <div className="p-4 space-y-3 text-xs text-slate-700">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs text-slate-700">
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-2.5 leading-relaxed">
             <div className="flex items-start gap-2.5">
               <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">

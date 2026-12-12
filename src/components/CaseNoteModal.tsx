@@ -29,7 +29,7 @@ export function CaseNoteModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[88vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
+        className="w-full max-w-md max-h-[90dvh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
       >
         <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -48,7 +48,7 @@ export function CaseNoteModal({
           </button>
         </div>
 
-        <div className="p-4 overflow-y-auto space-y-3.5 text-xs">
+        <div className="flex-1 min-h-0 p-4 overflow-y-auto space-y-3.5 text-xs">
           {/* 標題與地點 */}
           <div className="space-y-1 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">

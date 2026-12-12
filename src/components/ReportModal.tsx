@@ -452,8 +452,8 @@ export function ReportModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-[85] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
-        <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col">
+      <div className="fixed inset-0 z-[85] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92dvh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col">
           <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <PlusCircle className="w-4 h-4 text-emerald-400 shrink-0" />

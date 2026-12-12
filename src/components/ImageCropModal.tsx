@@ -41,13 +41,13 @@ export function ImageCropModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[96] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[96] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.625rem,env(safe-area-inset-bottom))]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
+        className="w-full max-w-md max-h-[92dvh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
       >
-        <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Move className="w-4 h-4 text-sky-400" />
             <span className="text-sm font-black">調整圖片裁切對齊位置</span>
@@ -62,7 +62,7 @@ export function ImageCropModal({
           </button>
         </div>
 
-        <div className="p-4 space-y-3.5 text-xs">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-3 text-xs">
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
               <span>實際顯示範圍預覽</span>
@@ -73,7 +73,7 @@ export function ImageCropModal({
                 backgroundImage: `url("${imageUrl}")`,
                 backgroundPosition: cssPosition
               }}
-              className="h-44 w-full rounded-2xl border-2 border-slate-300 bg-slate-900 bg-cover"
+              className="h-32 sm:h-40 w-full rounded-2xl border-2 border-slate-300 bg-slate-900 bg-cover"
             />
           </div>
 
@@ -128,30 +128,30 @@ export function ImageCropModal({
               />
             </div>
           </div>
+        </div>
 
-          <div className="pt-2 border-t border-slate-100 flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setPosX(50);
-                setPosY(50);
-              }}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold flex items-center gap-1"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>置中</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onApply(cssPosition);
-                onClose();
-              }}
-              className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black"
-            >
-              套用裁切位置
-            </button>
-          </div>
+        <div className="shrink-0 px-3.5 sm:px-4 py-2.5 border-t border-slate-100 bg-white flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPosX(50);
+              setPosY(50);
+            }}
+            className="min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold flex items-center gap-1"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>置中</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onApply(cssPosition);
+              onClose();
+            }}
+            className="flex-1 min-h-[38px] py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black"
+          >
+            套用裁切位置
+          </button>
         </div>
       </div>
     </div>
