@@ -1,5 +1,6 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
+  CaseReporter,
   LoginPartnerInput,
   PartnerProfile,
   RegisterPartnerInput
@@ -272,4 +273,89 @@ export const logoutPartner = async (): Promise<void> => {
       // 忽略網路異常，本機已清除登入狀態
     }
   }
+};
+
+/** 依夥伴編號取得公開聯絡資訊（供分享連結顯示右下角 LINE 按鈕） */
+export const fetchPartnerContact = async (
+  rawPartnerId: string
+): Promise<CaseReporter | null> => {
+  const partnerId = normalizePartnerId(rawPartnerId);
+  if (!partnerId) return null;
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.rpc('get_partner_contact', {
+      p_partner_id: partnerId
+    });
+    if (error || !data) return null;
+    const contact = data as CaseReporter;
+    let safeLineUrl: string | null = null;
+    if (contact.lineUrl) {
+      try {
+        safeLineUrl = sanitizeOptionalLineUrl(contact.lineUrl);
+      } catch {
+        safeLineUrl = null;
+      }
+    }
+    return { ...contact, lineUrl: safeLineUrl };
+  }
+
+  const existing = readStoredPartners();
+  const matched = existing.find((p) => p.partnerId === partnerId);
+  if (!matched) return null;
+  return {
+    partnerId: matched.partnerId,
+    name: matched.name,
+    lineUrl: matched.lineUrl
+  };
+};
+
+/** 已登入夥伴更新個人 LINE 加好友連結 */
+export const updatePartnerLineUrl = async (
+  rawLineUrl: string
+): Promise<PartnerProfile> => {
+  const safeLineUrl = sanitizeOptionalLineUrl(rawLineUrl);
+
+  if (isSupabaseConfigured && supabase) {
+    const token = getCurrentSessionToken();
+    if (!token) {
+      throw new Error('請先登入夥伴帳號');
+    }
+
+    const { data, error } = await supabase.rpc('update_partner_line_url', {
+      p_token: token,
+      p_line_url: safeLineUrl
+    });
+
+    if (error) {
+      if (
+        error.code === 'PGRST202' ||
+        error.message.includes('update_partner_line_url')
+      ) {
+        throw new Error('Supabase 尚未部署 update_partner_line_url 函式');
+      }
+      throw new Error(error.message || '更新 LINE 連結失敗');
+    }
+
+    const updated = data as PartnerProfile;
+    savePartnerSession(updated, token);
+    return updated;
+  }
+
+  const session = readStoredSession();
+  if (!session) {
+    throw new Error('請先登入夥伴帳號');
+  }
+
+  const existing = readStoredPartners();
+  const updatedRecords = existing.map((p) =>
+    p.partnerId === session.profile.partnerId ? { ...p, lineUrl: safeLineUrl } : p
+  );
+  writeStoredPartners(updatedRecords);
+
+  const updatedProfile: PartnerProfile = {
+    ...session.profile,
+    lineUrl: safeLineUrl
+  };
+  savePartnerSession(updatedProfile, null);
+  return updatedProfile;
 };

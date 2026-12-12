@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Plus, Settings } from 'lucide-react';
 import { AppHeader } from './components/AppHeader';
 import { AuthModal, type AuthTab } from './components/AuthModal';
@@ -14,14 +14,66 @@ import { useAirCases } from './hooks/useAirCases';
 import { usePartnerAuth } from './hooks/usePartnerAuth';
 import { useToast } from './hooks/useToast';
 import { useViewportSimulation } from './hooks/useViewportSimulation';
+import {
+  fetchPartnerContact,
+  normalizePartnerId
+} from './services/authService';
+import type { CaseReporter } from './types/auth';
 import type { AirPurifierCase, EvidenceTab } from './types/case';
 import { getFirstAvailableTab } from './utils/caseHelpers';
+
+const extractPartnerIdFromLocation = (): string | null => {
+  if (typeof window === 'undefined') return null;
+
+  const params = new URLSearchParams(window.location.search);
+  const queryId = params.get('id') ?? params.get('p');
+  if (queryId && /^[A-Za-z0-9_-]{2,32}$/.test(queryId.trim())) {
+    return normalizePartnerId(queryId);
+  }
+
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  if (segments.length === 1) {
+    const candidate = segments[0];
+    if (/^[A-Za-z0-9_-]{2,32}$/.test(candidate)) {
+      return normalizePartnerId(candidate);
+    }
+  }
+
+  return null;
+};
+
+const syncBrowserUrlPartnerId = (partnerId: string | null) => {
+  if (typeof window === 'undefined') return;
+  const targetPath = partnerId ? `/${partnerId}` : '/';
+  if (window.location.pathname !== targetPath || window.location.search) {
+    window.history.replaceState(null, '', targetPath);
+  }
+};
+
+function LineBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314" />
+    </svg>
+  );
+}
 
 export default function App() {
   const { toastMessage, showToast } = useToast();
   const viewport = useViewportSimulation(showToast);
   const airCases = useAirCases();
   const partnerAuth = usePartnerAuth();
+
+  const [urlPartnerId, setUrlPartnerId] = useState<string | null>(
+    extractPartnerIdFromLocation
+  );
+  const [sharedPartnerContact, setSharedPartnerContact] =
+    useState<CaseReporter | null>(null);
 
   const [swappedCards, setSwappedCards] = useState<Record<string, boolean>>({});
   const [lightboxCase, setLightboxCase] = useState<AirPurifierCase | null>(null);
@@ -35,6 +87,60 @@ export default function App() {
   const [authPromptNotice, setAuthPromptNotice] = useState('');
   const [pendingAddAfterAuth, setPendingAddAfterAuth] = useState(false);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
+
+  // 若已登入且目前網址尚未帶 ID，自動將網址補上 /{partnerId}，方便夥伴直接複製或 Safari 分享
+  useEffect(() => {
+    if (partnerAuth.currentPartner && !urlPartnerId) {
+      const id = partnerAuth.currentPartner.partnerId;
+      syncBrowserUrlPartnerId(id);
+      setUrlPartnerId(id);
+    }
+  }, [partnerAuth.currentPartner, urlPartnerId]);
+
+  // 依據網址結尾的夥伴 ID 查詢公開 LINE 聯絡資訊
+  useEffect(() => {
+    let active = true;
+    if (!urlPartnerId) {
+      setSharedPartnerContact(null);
+      return;
+    }
+
+    if (partnerAuth.currentPartner?.partnerId === urlPartnerId) {
+      setSharedPartnerContact({
+        partnerId: partnerAuth.currentPartner.partnerId,
+        name: partnerAuth.currentPartner.name,
+        lineUrl: partnerAuth.currentPartner.lineUrl
+      });
+      return;
+    }
+
+    fetchPartnerContact(urlPartnerId)
+      .then((contact) => {
+        if (active) {
+          setSharedPartnerContact(contact);
+        }
+      })
+      .catch(() => {
+        if (active) setSharedPartnerContact(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [urlPartnerId, partnerAuth.currentPartner]);
+
+  const activeLineContact = useMemo(() => {
+    if (urlPartnerId) {
+      return sharedPartnerContact;
+    }
+    return partnerAuth.currentPartner
+      ? {
+          partnerId: partnerAuth.currentPartner.partnerId,
+          name: partnerAuth.currentPartner.name,
+          lineUrl: partnerAuth.currentPartner.lineUrl
+        }
+      : null;
+  }, [urlPartnerId, sharedPartnerContact, partnerAuth.currentPartner]);
 
   const myUploadedCases = useMemo(() => {
     const partnerId = partnerAuth.currentPartner?.partnerId;
@@ -103,6 +209,16 @@ export default function App() {
     setShowAuthModal(true);
   };
 
+  const handleCopyShareLink = async (partnerId: string) => {
+    const shareUrl = `${window.location.origin}/${partnerId}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(`🔗 已複製您的專屬分享連結：${shareUrl}`);
+    } catch {
+      showToast(`🔗 您的專屬連結：${shareUrl}`);
+    }
+  };
+
   const isFrameVisible =
     viewport.viewportMode !== 'auto' && viewport.viewportMode !== 'desktop';
 
@@ -128,9 +244,31 @@ export default function App() {
       myReportCount={myUploadedCases.length}
       onOpenMyReports={() => setShowMyReportsModal(true)}
       onOpenAuth={handleOpenAuthFromSettings}
+      onUpdateLineUrl={async (rawLineUrl) => {
+        const updated = await partnerAuth.updateLineUrl(rawLineUrl);
+        if (urlPartnerId === updated.partnerId) {
+          setSharedPartnerContact({
+            partnerId: updated.partnerId,
+            name: updated.name,
+            lineUrl: updated.lineUrl
+          });
+        }
+        showToast(
+          updated.lineUrl
+            ? '✅ 已更新您的 LINE 加好友連結'
+            : 'ℹ️ 已清除 LINE 加好友連結'
+        );
+      }}
+      onCopyShareLink={handleCopyShareLink}
       onLogout={async () => {
+        const prevId = partnerAuth.currentPartner?.partnerId;
         await partnerAuth.logout();
         setShowMyReportsModal(false);
+        if (prevId && urlPartnerId === prevId) {
+          syncBrowserUrlPartnerId(null);
+          setUrlPartnerId(null);
+          setSharedPartnerContact(null);
+        }
         showToast('👋 已登出夥伴帳號');
       }}
       onSelectViewport={(mode) => {
@@ -170,6 +308,13 @@ export default function App() {
       onSuccess={(profile, mode) => {
         setShowAuthModal(false);
         setAuthPromptNotice('');
+        syncBrowserUrlPartnerId(profile.partnerId);
+        setUrlPartnerId(profile.partnerId);
+        setSharedPartnerContact({
+          partnerId: profile.partnerId,
+          name: profile.name,
+          lineUrl: profile.lineUrl
+        });
         showToast(
           mode === 'register'
             ? `🎉 歡迎加入，${profile.name}（${profile.partnerId}）！`
@@ -195,6 +340,19 @@ export default function App() {
         isFrameVisible ? 'absolute' : 'fixed'
       } bottom-3 right-3 z-30 flex flex-col items-center gap-2`}
     >
+      {activeLineContact?.lineUrl && (
+        <a
+          href={activeLineContact.lineUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`加入 ${activeLineContact.name} 的 LINE 好友`}
+          title={`加入 ${activeLineContact.name} LINE 好友`}
+          className="w-11 h-11 rounded-full bg-[#06C755] hover:bg-[#05b34c] active:scale-95 text-white shadow-lg shadow-emerald-950/25 flex items-center justify-center transition"
+        >
+          <LineBrandIcon className="w-6 h-6" />
+        </a>
+      )}
+
       <button
         type="button"
         onClick={handleClickAdd}

@@ -369,11 +369,81 @@ begin
 end;
 $$;
 
+-- 9.6 安全 RPC：依夥伴編號公開查詢姓名與 LINE 連結（不含密碼雜湊）
+create or replace function public.get_partner_contact(p_partner_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_partner public.partners%rowtype;
+begin
+  select * into v_partner
+  from public.partners
+  where partner_id = upper(btrim(coalesce(p_partner_id, '')));
+
+  if not found then
+    return null;
+  end if;
+
+  return jsonb_build_object(
+    'partnerId', v_partner.partner_id,
+    'name', v_partner.name,
+    'lineUrl', v_partner.line_url
+  );
+end;
+$$;
+
+-- 9.7 安全 RPC：已登入夥伴更新個人 LINE 加好友連結
+create or replace function public.update_partner_line_url(
+  p_token text,
+  p_line_url text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_partner_id text;
+  v_line_url text := nullif(btrim(coalesce(p_line_url, '')), '');
+  v_partner public.partners%rowtype;
+begin
+  select s.partner_id into v_partner_id
+  from public.partner_sessions s
+  where s.token = p_token
+    and s.expires_at > now();
+
+  if not found then
+    raise exception '登入已過期或無效，請重新登入夥伴帳號';
+  end if;
+
+  if v_line_url is not null and v_line_url !~* '^https?://' then
+    raise exception 'LINE 連結僅支援 http 或 https 開頭的網址';
+  end if;
+
+  update public.partners
+  set line_url = v_line_url
+  where partner_id = v_partner_id
+  returning * into v_partner;
+
+  return jsonb_build_object(
+    'partnerId', v_partner.partner_id,
+    'name', v_partner.name,
+    'lineUrl', v_partner.line_url,
+    'createdAt', v_partner.created_at
+  );
+end;
+$$;
+
 -- 10. 開放前端呼叫安全 RPC
 grant execute on function public.register_partner(text, text, text, text) to anon, authenticated;
 grant execute on function public.login_partner(text, text) to anon, authenticated;
 grant execute on function public.logout_partner(text) to anon, authenticated;
 grant execute on function public.get_partner_by_token(text) to anon, authenticated;
+grant execute on function public.get_partner_contact(text) to anon, authenticated;
+grant execute on function public.update_partner_line_url(text, text) to anon, authenticated;
 grant execute on function public.create_air_case(text, jsonb) to anon, authenticated;
 grant execute on function public.update_air_case(text, text, jsonb) to anon, authenticated;
 grant execute on function public.delete_air_case(text, text) to anon, authenticated;

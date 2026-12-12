@@ -5,6 +5,7 @@ import {
   loginPartner,
   logoutPartner,
   registerPartner,
+  updatePartnerLineUrl,
   validateCloudSession
 } from '../services/authService';
 import type {
@@ -44,6 +45,12 @@ export function usePartnerAuth() {
     return profile;
   }, []);
 
+  const updateLineUrl = useCallback(async (rawLineUrl: string) => {
+    const profile = await updatePartnerLineUrl(rawLineUrl);
+    setCurrentPartner(profile);
+    return profile;
+  }, []);
+
   const logout = useCallback(async () => {
     await logoutPartner();
     setCurrentPartner(null);
@@ -55,6 +62,7 @@ export function usePartnerAuth() {
     hasRegisteredAccounts: hasAnyRegisteredPartner,
     register,
     login,
+    updateLineUrl,
     logout
   };
 }

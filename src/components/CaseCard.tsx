@@ -259,24 +259,6 @@ export function CaseCard({
               {item.odorDescription}（實測日：{item.testDate}）
             </p>
 
-            {item.reporter && (
-              <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-600">
-                <span className="font-bold truncate">
-                  實測夥伴：{item.reporter.name}（{item.reporter.partnerId}）
-                </span>
-                {item.reporter.lineUrl && (
-                  <a
-                    href={item.reporter.lineUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-extrabold shrink-0"
-                  >
-                    LINE 聯絡
-                  </a>
-                )}
-              </div>
-            )}
-
             <div className="mt-2 lg:mt-3.5 grid grid-cols-2 gap-2 lg:gap-3">
               <MetricTile
                 label={isAmwayOnly ? '室內/出風 PM0.3' : '出風口 PM0.3'}

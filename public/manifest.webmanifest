@@ -1,7 +1,6 @@
 {
   "name": "空氣清淨機出風口實測見證資料庫",
   "short_name": "實測資料庫",
-  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",
