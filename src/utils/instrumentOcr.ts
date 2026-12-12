@@ -91,7 +91,7 @@ const loadImageElement = (source: File | string): Promise<HTMLImageElement> =>
 
 const buildPreprocessedCanvas = (
   img: HTMLImageElement,
-  mode: 'smoothInverted' | 'darkOnLight'
+  mode: 'smoothInvertedLum' | 'smoothInvertedMaxChannel' | 'darkOnLight'
 ): HTMLCanvasElement => {
   const longestSide = Math.max(img.width, img.height, 1);
   const scale = Math.min(2.5, Math.max(1, 1400 / longestSide));
@@ -111,14 +111,20 @@ const buildPreprocessedCanvas = (
   const d = imgData.data;
 
   for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
     let v: number;
-    if (mode === 'smoothInverted') {
-      // 反相平滑拉伸：將黑底／藍底螢幕上的亮白色數字轉為高對比黑字白底
+    if (mode === 'smoothInvertedLum') {
+      // 亮度反相：藍底白字粒子計數器（藍底亮度低、白字亮度高）能清楚分離
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
       const norm = Math.max(0, Math.min(1, (220 - lum) / 115));
+      v = Math.round(norm * 255);
+    } else if (mode === 'smoothInvertedMaxChannel') {
+      // 最大通道反相：黑底螢幕上的純綠／純紅／橘色發光數字也能清楚顯示
+      const maxCh = Math.max(d[i], d[i + 1], d[i + 2]);
+      const norm = Math.max(0, Math.min(1, (225 - maxCh) / 125));
       v = Math.round(norm * 255);
     } else {
       // 淺色灰底螢幕：拉伸暗字對比度
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
       const norm = Math.max(0, Math.min(1, (lum - 65) / 135));
       v = Math.round(norm * 255);
     }
@@ -159,9 +165,24 @@ const extractWordTokens = (
 };
 
 const cleanNumericToken = (raw: string): string | null => {
-  const stripped = raw.replace(/[,，\s]/g, '').replace(/[。]/g, '.');
+  const stripped = raw
+    .trim()
+    .replace(/^[,，.。]+|[,，]+$/g, '')
+    .replace(/[,，\s]/g, '')
+    .replace(/[。]/g, '.');
   if (!/^\d+(\.\d+)?$/.test(stripped)) return null;
   return stripped;
+};
+
+/** 拆解因版面緊鄰而被 OCR 黏在一起的「甲醛 + CO2」字串（例：0.043257 -> 0.04） */
+const splitGluedHchoDecimal = (
+  cleaned: string
+): { hchoStr: string; wasGlued: boolean } => {
+  const gluedMatch = cleaned.match(/^([0-4]\.\d{2})\d{3,4}$/);
+  if (gluedMatch) {
+    return { hchoStr: gluedMatch[1], wasGlued: true };
+  }
+  return { hchoStr: cleaned, wasGlued: false };
 };
 
 /**
@@ -176,20 +197,23 @@ export const parsePm25AndHchoFromOcrWords = (
     .map((token) => {
       const cleaned = cleanNumericToken(token.text);
       if (!cleaned) return null;
-      const value = Number.parseFloat(cleaned);
+      const { hchoStr, wasGlued } = splitGluedHchoDecimal(cleaned);
+      const effectiveStr = wasGlued ? hchoStr : cleaned;
+      const value = Number.parseFloat(effectiveStr);
       if (!Number.isFinite(value)) return null;
       return {
         ...token,
-        cleaned,
+        cleaned: effectiveStr,
         value,
-        isDecimal: cleaned.includes('.')
+        wasGlued,
+        isDecimal: effectiveStr.includes('.')
       };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
   if (parsedNumbers.length === 0) return {};
 
-  // 1. 尋找甲醛 (HCHO)：優先找靠近 HCHO/CH2O 標籤的 0~5 之間小數，否則取置信度與字高最佳的兩位小數
+  // 1. 尋找甲醛 (HCHO)：優先找靠近 HCHO/CH2O 標籤的 0~5 之間小數，支援 0.043257 黏連拆解
   const hchoLabels = tokens.filter((t) =>
     /HCHO|CH2O|mg/i.test(t.text)
   );
@@ -198,7 +222,7 @@ export const parsePm25AndHchoFromOcrWords = (
       n.isDecimal &&
       n.value >= 0 &&
       n.value <= 5 &&
-      n.confidence >= 40
+      (n.confidence >= 40 || n.wasGlued)
   );
 
   let bestHcho: (typeof decimalCandidates)[number] | undefined;
@@ -311,13 +335,27 @@ export const parsePm03FromOcrWords = (
   return bestSingle ? { pm03: String(bestSingle.value) } : {};
 };
 
-const hasUsableResult = (
+const isCompleteResult = (
   result: InstrumentOcrResult,
   target: OcrScanTarget
 ): boolean =>
   target === 'pm03'
     ? result.pm03 !== undefined
-    : result.pm25 !== undefined || result.formaldehyde !== undefined;
+    : result.pm25 !== undefined && result.formaldehyde !== undefined;
+
+const mergeOcrResult = (
+  base: InstrumentOcrResult,
+  incoming: InstrumentOcrResult,
+  target: OcrScanTarget
+): InstrumentOcrResult => {
+  if (target === 'pm03') {
+    return { pm03: base.pm03 ?? incoming.pm03 };
+  }
+  return {
+    pm25: base.pm25 ?? incoming.pm25,
+    formaldehyde: base.formaldehyde ?? incoming.formaldehyde
+  };
+};
 
 /**
  * 於瀏覽器本機執行免費 Tesseract OCR，嘗試解析儀器螢幕數字（免任何外部 AI 金鑰）
@@ -332,37 +370,28 @@ export const recognizeInstrumentMetrics = async (
       loadImageElement(source)
     ]);
 
-    const invertedCanvas = buildPreprocessedCanvas(img, 'smoothInverted');
-    const firstPass = await worker.recognize(invertedCanvas, {}, { blocks: true });
-    const firstTokens = extractWordTokens(firstPass.data.blocks);
-    const firstResult: InstrumentOcrResult =
+    const modes: Array<
+      'smoothInvertedLum' | 'smoothInvertedMaxChannel' | 'darkOnLight'
+    > =
       target === 'pm03'
-        ? parsePm03FromOcrWords(firstTokens, invertedCanvas.height)
-        : parsePm25AndHchoFromOcrWords(firstTokens);
+        ? ['smoothInvertedLum', 'smoothInvertedMaxChannel', 'darkOnLight']
+        : ['smoothInvertedMaxChannel', 'smoothInvertedLum', 'darkOnLight'];
 
-    if (
-      target === 'pm03'
-        ? hasUsableResult(firstResult, 'pm03')
-        : firstResult.pm25 !== undefined && firstResult.formaldehyde !== undefined
-    ) {
-      return firstResult;
+    let accumulated: InstrumentOcrResult = {};
+    for (const mode of modes) {
+      const canvas = buildPreprocessedCanvas(img, mode);
+      const pass = await worker.recognize(canvas, {}, { blocks: true });
+      const tokens = extractWordTokens(pass.data.blocks);
+      const parsed: InstrumentOcrResult =
+        target === 'pm03'
+          ? parsePm03FromOcrWords(tokens, canvas.height)
+          : parsePm25AndHchoFromOcrWords(tokens);
+
+      accumulated = mergeOcrResult(accumulated, parsed, target);
+      if (isCompleteResult(accumulated, target)) {
+        return accumulated;
+      }
     }
 
-    // 若深色背景反相未完整命中，補跑一次淺色螢幕高對比辨識
-    const lightCanvas = buildPreprocessedCanvas(img, 'darkOnLight');
-    const secondPass = await worker.recognize(lightCanvas, {}, { blocks: true });
-    const secondTokens = extractWordTokens(secondPass.data.blocks);
-    const secondResult: InstrumentOcrResult =
-      target === 'pm03'
-        ? parsePm03FromOcrWords(secondTokens, lightCanvas.height)
-        : parsePm25AndHchoFromOcrWords(secondTokens);
-
-    if (target === 'pm03') {
-      return firstResult.pm03 !== undefined ? firstResult : secondResult;
-    }
-
-    return {
-      pm25: firstResult.pm25 ?? secondResult.pm25,
-      formaldehyde: firstResult.formaldehyde ?? secondResult.formaldehyde
-    };
+    return accumulated;
   });
