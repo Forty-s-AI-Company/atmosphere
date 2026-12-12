@@ -43,7 +43,7 @@ const mapDbRowToCase = (row: DbAirCaseRow): AirPurifierCase => {
     scenario: row.scenario,
     location: { city: row.city, district: row.district },
     brandAlias: row.brand_alias,
-    filterAge: row.filter_age,
+    filterAge: (row.filter_age ?? '').trim(),
     odorDescription: row.odor_description,
     flags: cleanFlags,
     tags: Array.isArray(row.tags) ? row.tags : [],

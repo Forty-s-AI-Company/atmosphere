@@ -303,9 +303,18 @@ export function CaseCard({
             }
           >
             <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
-              <h2 className="text-sm sm:text-base lg:text-xl font-black text-slate-900 leading-tight truncate">
-                {item.brandAlias}
-              </h2>
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base lg:text-xl font-black text-slate-900 leading-tight truncate">
+                  {item.brandAlias}
+                </h2>
+                {item.filterAge.trim() && (
+                  <p className="text-[11px] font-bold text-slate-500 mt-0.5 truncate">
+                    {isAmwayOnly
+                      ? `實測坪數：${item.filterAge}`
+                      : `濾網使用：${item.filterAge}`}
+                  </p>
+                )}
+              </div>
               <span
                 className={`inline-flex items-center gap-1 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-md shrink-0 transition-colors ${
                   isSwapped
@@ -345,7 +354,7 @@ export function CaseCard({
             </div>
           </div>
 
-          <div className="mt-2 lg:mt-3 pt-2 lg:pt-3 border-t border-slate-100 flex items-center gap-2 shrink-0 pr-14">
+          <div className="mt-2 lg:mt-3 pt-2 lg:pt-3 border-t border-slate-100 flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onToggleSwap(item.id)}

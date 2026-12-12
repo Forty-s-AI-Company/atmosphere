@@ -210,9 +210,7 @@ export const buildCaseFromForm = (
     form.scenario === 'amway_only'
       ? '安麗逸新 SKY（單機前後實測）'
       : form.brandAlias.trim() || '市售清淨機實測';
-  const filterAge =
-    form.filterAge.trim() ||
-    (form.scenario === 'amway_only' ? '單機前後實測' : '使用約半年');
+  const filterAge = form.filterAge.trim();
   const caseId = existingId || `case-${Date.now()}`;
   const stages: TestStage[] = [];
 

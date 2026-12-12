@@ -169,7 +169,7 @@ export const INITIAL_CASES: AirPurifierCase[] = [
     scenario: 'amway_only',
     location: { city: '台中市', district: '西屯區' },
     brandAlias: '安麗逸新 SKY（單機前後實測）',
-    filterAge: '新機進駐滿 30 天',
+    filterAge: '約 15 坪',
     odorDescription: '養貓家庭異味淨化',
     flags: {
       filterIsNew: true,

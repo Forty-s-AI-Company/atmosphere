@@ -61,9 +61,13 @@ export function CaseNoteModal({
             <div className="text-sm font-black text-slate-900">
               {item.brandAlias}
             </div>
-            <div className="text-[11px] font-bold text-slate-600">
-              機型 / 濾網狀態：{item.filterAge}
-            </div>
+            {item.filterAge.trim() && (
+              <div className="text-[11px] font-bold text-slate-600">
+                {item.scenario === 'amway_only'
+                  ? `實測坪數：${item.filterAge}`
+                  : `濾網使用時間：${item.filterAge}`}
+              </div>
+            )}
           </div>
 
           {/* 經過時間 */}

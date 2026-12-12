@@ -344,11 +344,15 @@ export function ReportModal({
 
   const handleSelectScenario = (scenario: ReportFormState['scenario']) => {
     setForm((prev) => {
+      const crossedAmwayBoundary =
+        prev.scenario !== scenario &&
+        (scenario === 'amway_only' || prev.scenario === 'amway_only');
       if (scenario === 'amway_only') {
         return {
           ...prev,
           scenario,
           brandAlias: '安麗逸新 SKY（單機前後實測）',
+          filterAge: crossedAmwayBoundary ? '' : prev.filterAge,
           flags: { ...prev.flags, filterIsNew: false }
         };
       }
@@ -358,7 +362,8 @@ export function ReportModal({
         brandAlias:
           prev.brandAlias === '安麗逸新 SKY（單機前後實測）'
             ? ''
-            : prev.brandAlias
+            : prev.brandAlias,
+        filterAge: crossedAmwayBoundary ? '' : prev.filterAge
       };
     });
   };
@@ -568,19 +573,16 @@ export function ReportModal({
 
                   <div>
                     <label className="block font-bold text-slate-600 mb-1">
-                      {isAmwayOnly ? '機型狀態 / 天數' : '濾網使用時間'}
+                      {isAmwayOnly ? '坪數（選填）' : '濾網使用時間（選填）'}
                     </label>
                     <input
                       type="text"
-                      required={!isAmwayOnly}
                       value={form.filterAge}
                       onChange={(e) =>
                         setForm({ ...form, filterAge: e.target.value })
                       }
                       placeholder={
-                        isAmwayOnly
-                          ? '例：新機進駐滿 30 天'
-                          : '例：使用約 6 個月'
+                        isAmwayOnly ? '例：約 12 坪' : '例：使用約 6 個月'
                       }
                       className={inputBaseClass}
                     />
