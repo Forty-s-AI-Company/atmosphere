@@ -1,4 +1,4 @@
-import { Camera, Filter, Layers, MapPin, Wind, X } from 'lucide-react';
+import { Camera, Filter, Layers, MapPin, Wind, X, ZoomIn } from 'lucide-react';
 import type { AirPurifierCase, EvidenceTab, StageStatus } from '../types/case';
 import {
   formatLocation,
@@ -12,25 +12,30 @@ interface ComparisonLightboxProps {
   isPortraitView: boolean;
   isContainedInFrame: boolean;
   onChangeTab: (tab: EvidenceTab) => void;
+  onZoomImage: (imageUrl: string, title: string) => void;
   onClose: () => void;
 }
 
 interface StageImageBannerProps {
   imageUrl: string | null;
+  imagePosition?: string;
   badge: string;
   caption: string;
   status: StageStatus;
   className?: string;
   compactCaption?: boolean;
+  onZoomImage: (imageUrl: string, title: string) => void;
 }
 
 function StageImageBanner({
   imageUrl,
+  imagePosition = '50% 50%',
   badge,
   caption,
   status,
   className = '',
-  compactCaption = false
+  compactCaption = false,
+  onZoomImage
 }: StageImageBannerProps) {
   const badgeColor =
     status === 'safe'
@@ -41,8 +46,15 @@ function StageImageBanner({
 
   return (
     <div
-      style={imageUrl ? { backgroundImage: `url("${imageUrl}")` } : undefined}
-      className={`relative bg-cover bg-center bg-slate-900 flex items-center justify-center overflow-hidden ${className}`}
+      style={
+        imageUrl
+          ? {
+              backgroundImage: `url("${imageUrl}")`,
+              backgroundPosition: imagePosition
+            }
+          : undefined
+      }
+      className={`relative bg-cover bg-slate-900 flex items-center justify-center overflow-hidden ${className}`}
     >
       {!imageUrl && (
         <div className="flex flex-col items-center gap-1 text-slate-400 text-[11px] font-bold px-2 text-center">
@@ -56,6 +68,20 @@ function StageImageBanner({
       >
         {badge}
       </span>
+      {imageUrl && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onZoomImage(imageUrl, `${badge} — ${caption}`);
+          }}
+          aria-label="放大看全圖"
+          title="放大看全圖"
+          className="absolute top-2 right-2 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white border border-white/20 shadow transition"
+        >
+          <ZoomIn className="w-3.5 h-3.5" />
+        </button>
+      )}
       <div
         className={`absolute bottom-2 left-2 right-2 text-white font-black tracking-wide ${
           compactCaption
@@ -145,7 +171,9 @@ function StageMetricBox({
       </div>
       <span
         className={`absolute font-extrabold opacity-80 ${
-          compact ? 'bottom-1 right-2 text-[10px]' : 'bottom-2 right-2.5 text-[11px]'
+          compact
+            ? 'bottom-1 right-2 text-[10px]'
+            : 'bottom-2 right-2.5 text-[11px]'
         }`}
       >
         {unit}
@@ -161,13 +189,13 @@ export function ComparisonLightbox({
   isPortraitView,
   isContainedInFrame,
   onChangeTab,
+  onZoomImage,
   onClose
 }: ComparisonLightboxProps) {
   const availability = getLightboxTabAvailability(lightboxCase);
   const fullLocation = formatLocation(lightboxCase.location);
   const isThreeStage = lightboxCase.stages.length === 3;
 
-  // 手機直式採上下等分滿版列；橫向與大螢幕採左右並排滿版欄，皆不產生垂直卷軸
   const stageGridClass = isPortraitView
     ? isThreeStage
       ? 'grid-rows-3'
@@ -229,7 +257,6 @@ export function ComparisonLightbox({
         onClick={(e) => e.stopPropagation()}
         className={`bg-slate-50 overflow-hidden shadow-2xl flex flex-col ${dialogFrameClass}`}
       >
-        {/* 全螢幕頂部深色標題列（手機版直接覆蓋原生 Header） */}
         <div
           className={`bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0 ${
             isCompactDevice
@@ -263,7 +290,6 @@ export function ComparisonLightbox({
           </button>
         </div>
 
-        {/* 三大實證分類 Nav-Tab */}
         <div
           className={`bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto shrink-0 ${
             isCompactDevice ? 'px-2.5 py-1.5' : 'px-4 py-2.5 gap-2'
@@ -276,7 +302,9 @@ export function ComparisonLightbox({
               disabled={!enabled}
               onClick={() => onChangeTab(id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 whitespace-nowrap transition ${
-                isCompactDevice ? 'min-h-[32px] flex-1 justify-center' : 'min-h-[38px] px-3.5'
+                isCompactDevice
+                  ? 'min-h-[32px] flex-1 justify-center'
+                  : 'min-h-[38px] px-3.5'
               } ${
                 !enabled
                   ? 'bg-slate-100 text-slate-300 cursor-not-allowed'
@@ -291,7 +319,6 @@ export function ComparisonLightbox({
           ))}
         </div>
 
-        {/* 無卷軸主內容區：以 flex-1 min-h-0 overflow-hidden 完全貼合螢幕剩餘高度 */}
         <div
           className={`flex-1 min-h-0 overflow-hidden ${
             isCompactDevice ? 'p-2' : 'p-4'
@@ -328,11 +355,13 @@ export function ComparisonLightbox({
                     >
                       <StageImageBanner
                         imageUrl={stage.evidenceImages.pm25AndHcho}
+                        imagePosition={stage.evidenceImages.pm25AndHchoPosition}
                         badge={stage.badge}
                         caption={stage.caption}
                         status={stage.status}
                         className="w-[45%] h-full shrink-0"
                         compactCaption
+                        onZoomImage={onZoomImage}
                       />
 
                       <div className="flex-1 min-w-0 min-h-0 p-2 bg-white grid grid-rows-2 gap-1.5">
@@ -372,11 +401,13 @@ export function ComparisonLightbox({
                   >
                     <StageImageBanner
                       imageUrl={stage.evidenceImages.pm25AndHcho}
+                      imagePosition={stage.evidenceImages.pm25AndHchoPosition}
                       badge={stage.badge}
                       caption={stage.caption}
                       status={stage.status}
                       className="flex-1 min-h-0 w-full"
                       compactCaption={isCompactDevice}
+                      onZoomImage={onZoomImage}
                     />
 
                     <div
@@ -442,11 +473,13 @@ export function ComparisonLightbox({
                     >
                       <StageImageBanner
                         imageUrl={stage.evidenceImages.pm03}
+                        imagePosition={stage.evidenceImages.pm03Position}
                         badge={stage.badge}
                         caption={stage.caption}
                         status={stage.status}
                         className="w-[48%] h-full shrink-0"
                         compactCaption
+                        onZoomImage={onZoomImage}
                       />
 
                       <div className="flex-1 min-w-0 min-h-0 p-2 bg-white">
@@ -471,11 +504,13 @@ export function ComparisonLightbox({
                   >
                     <StageImageBanner
                       imageUrl={stage.evidenceImages.pm03}
+                      imagePosition={stage.evidenceImages.pm03Position}
                       badge={stage.badge}
                       caption={stage.caption}
                       status={stage.status}
                       className="flex-1 min-h-0 w-full"
                       compactCaption={isCompactDevice}
+                      onZoomImage={onZoomImage}
                     />
 
                     <div
@@ -508,26 +543,56 @@ export function ComparisonLightbox({
               <div className="h-full min-h-0 rounded-2xl border-2 border-slate-200 overflow-hidden shadow-xs bg-slate-900">
                 <div
                   style={{
-                    backgroundImage: `url("${lightboxCase.filterComparison.beforeImg}")`
+                    backgroundImage: `url("${lightboxCase.filterComparison.beforeImg}")`,
+                    backgroundPosition:
+                      lightboxCase.filterComparison.beforePosition || '50% 50%'
                   }}
-                  className="relative h-full w-full bg-cover bg-center"
+                  className="relative h-full w-full bg-cover"
                 >
                   <span className="absolute top-2.5 left-2.5 px-3 py-1 rounded-full bg-slate-900/90 text-white text-xs font-black shadow-md border border-white/15">
                     使用前（邊角貼衛生紙遮蔽）
                   </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onZoomImage(
+                        lightboxCase.filterComparison!.beforeImg,
+                        '使用前（邊角貼衛生紙遮蔽）'
+                      )
+                    }
+                    aria-label="放大看全圖"
+                    className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white border border-white/20 shadow"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
               <div className="h-full min-h-0 rounded-2xl border-2 border-emerald-400 overflow-hidden shadow-xs bg-slate-900">
                 <div
                   style={{
-                    backgroundImage: `url("${lightboxCase.filterComparison.afterImg}")`
+                    backgroundImage: `url("${lightboxCase.filterComparison.afterImg}")`,
+                    backgroundPosition:
+                      lightboxCase.filterComparison.afterPosition || '50% 50%'
                   }}
-                  className="relative h-full w-full bg-cover bg-center"
+                  className="relative h-full w-full bg-cover"
                 >
                   <span className="absolute top-2.5 left-2.5 px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-black shadow-md">
                     使用後（撕下衛生紙對比）
                   </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onZoomImage(
+                        lightboxCase.filterComparison!.afterImg,
+                        '使用後（撕下衛生紙對比）'
+                      )
+                    }
+                    aria-label="放大看全圖"
+                    className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white border border-white/20 shadow"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             </div>

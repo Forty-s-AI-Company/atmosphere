@@ -24,6 +24,16 @@ export type SortOption = 'pm_desc' | 'form_desc' | 'date_desc';
 /** 快篩痛點類型 */
 export type FilterPillId = 'all' | 'pm_high' | 'odor' | 'new_filter' | 'taichung';
 
+/** 經過時間記錄模式 */
+export type ElapsedTimeMode = 'exact' | 'text';
+
+export interface ElapsedTimeInfo {
+  mode: ElapsedTimeMode;
+  startAt?: string; // YYYY-MM-DDTHH:mm
+  endAt?: string; // YYYY-MM-DDTHH:mm
+  text?: string; // 例：經過了 10 分鐘、一週後
+}
+
 export interface CaseLocation {
   city: string;
   district: string;
@@ -38,6 +48,8 @@ export interface StageMetrics {
 export interface StageEvidenceImages {
   pm03: string | null;
   pm25AndHcho: string | null;
+  pm03Position?: string; // CSS object/background-position, e.g. "50% 25%"
+  pm25AndHchoPosition?: string;
 }
 
 /** 單一實測階段（正規化結構） */
@@ -47,6 +59,7 @@ export interface TestStage {
   status: StageStatus;
   badge: string;
   caption: string;
+  measuredAt?: string; // YYYY-MM-DDTHH:mm
   metrics: StageMetrics;
   evidenceImages: StageEvidenceImages;
 }
@@ -54,6 +67,8 @@ export interface TestStage {
 export interface FilterComparison {
   beforeImg: string;
   afterImg: string;
+  beforePosition?: string;
+  afterPosition?: string;
 }
 
 export interface CaseFlags {
@@ -73,6 +88,7 @@ export interface AirPurifierCase {
   flags: CaseFlags;
   tags: string[];
   testDate: string; // YYYY-MM-DD
+  elapsedTime?: ElapsedTimeInfo;
   stages: TestStage[];
   filterComparison: FilterComparison | null;
   isDefaultSample?: boolean;
@@ -88,6 +104,8 @@ export interface CaseSummary {
   afterFormaldehyde: number | null;
   cardBeforeImg: string;
   cardAfterImg: string;
+  cardBeforePos: string;
+  cardAfterPos: string;
 }
 
 /** 填報表單單一階段輸入值 */
@@ -95,8 +113,11 @@ export interface StageFormInput {
   pm25: string;
   formaldehyde: string;
   pm25Img: string;
+  pm25ImgPos: string;
   pm03: string;
   pm03Img: string;
+  pm03ImgPos: string;
+  measuredAt: string;
 }
 
 /** 填報表單狀態（依階段結構化，避免 s0/s1/s2 平面重複欄位） */
@@ -107,11 +128,15 @@ export interface ReportFormState {
   brandAlias: string;
   filterAge: string;
   testDate: string;
+  elapsedMode: ElapsedTimeMode;
+  elapsedText: string;
   odorDescription: string;
   flags: CaseFlags;
   stages: Record<StageRole, StageFormInput>;
   filterComparison: {
     beforeImg: string;
     afterImg: string;
+    beforePosition: string;
+    afterPosition: string;
   };
 }

@@ -1,6 +1,16 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { AirPurifierCase, FilterComparison, TestStage } from '../types/case';
+import type {
+  AirPurifierCase,
+  CaseFlags,
+  ElapsedTimeInfo,
+  FilterComparison,
+  TestStage
+} from '../types/case';
 import { getCurrentSessionToken } from './authService';
+
+interface DbFlagsPayload extends CaseFlags {
+  _elapsedTime?: ElapsedTimeInfo;
+}
 
 interface DbAirCaseRow {
   id: string;
@@ -10,7 +20,7 @@ interface DbAirCaseRow {
   brand_alias: string;
   filter_age: string;
   odor_description: string;
-  flags: AirPurifierCase['flags'];
+  flags: DbFlagsPayload;
   tags: string[];
   test_date: string;
   stages: TestStage[];
@@ -21,27 +31,44 @@ interface DbAirCaseRow {
   reporter_line_url: string | null;
 }
 
-const mapDbRowToCase = (row: DbAirCaseRow): AirPurifierCase => ({
-  id: row.id,
-  scenario: row.scenario,
-  location: { city: row.city, district: row.district },
-  brandAlias: row.brand_alias,
-  filterAge: row.filter_age,
-  odorDescription: row.odor_description,
-  flags: row.flags,
-  tags: Array.isArray(row.tags) ? row.tags : [],
-  testDate: row.test_date,
-  stages: Array.isArray(row.stages) ? row.stages : [],
-  filterComparison: row.filter_comparison ?? null,
-  isDefaultSample: Boolean(row.is_default_sample),
-  reporter:
-    row.reporter_partner_id && row.reporter_name
-      ? {
-          partnerId: row.reporter_partner_id,
-          name: row.reporter_name,
-          lineUrl: row.reporter_line_url
-        }
-      : undefined
+const mapDbRowToCase = (row: DbAirCaseRow): AirPurifierCase => {
+  const { _elapsedTime, ...cleanFlags } = row.flags ?? {
+    filterIsNew: false,
+    hasOdor: false,
+    isPetOrAllergy: false
+  };
+
+  return {
+    id: row.id,
+    scenario: row.scenario,
+    location: { city: row.city, district: row.district },
+    brandAlias: row.brand_alias,
+    filterAge: row.filter_age,
+    odorDescription: row.odor_description,
+    flags: cleanFlags,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    testDate: row.test_date,
+    elapsedTime: _elapsedTime,
+    stages: Array.isArray(row.stages) ? row.stages : [],
+    filterComparison: row.filter_comparison ?? null,
+    isDefaultSample: Boolean(row.is_default_sample),
+    reporter:
+      row.reporter_partner_id && row.reporter_name
+        ? {
+            partnerId: row.reporter_partner_id,
+            name: row.reporter_name,
+            lineUrl: row.reporter_line_url
+          }
+        : undefined
+  };
+};
+
+const toCloudPayload = (item: AirPurifierCase) => ({
+  ...item,
+  flags: {
+    ...item.flags,
+    ...(item.elapsedTime ? { _elapsedTime: item.elapsedTime } : {})
+  }
 });
 
 const isUploadableRasterDataUrl = (url: string | null): url is string =>
@@ -177,7 +204,7 @@ export const createCloudCase = async (
   const preparedCase = await uploadCaseMedia(newCase);
   const { data, error } = await supabase.rpc('create_air_case', {
     p_token: token,
-    p_case: preparedCase
+    p_case: toCloudPayload(preparedCase)
   });
 
   if (error) {
@@ -203,7 +230,7 @@ export const updateCloudCase = async (
   const { data, error } = await supabase.rpc('update_air_case', {
     p_token: token,
     p_case_id: updatedCase.id,
-    p_case: preparedCase
+    p_case: toCloudPayload(preparedCase)
   });
 
   if (error) {

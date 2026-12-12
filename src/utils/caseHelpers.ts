@@ -4,11 +4,15 @@ import type {
   AirPurifierCase,
   CaseLocation,
   CaseSummary,
+  ElapsedTimeInfo,
   EvidenceTab,
   ReportFormState,
+  StageFormInput,
   StageRole,
   TestStage
 } from '../types/case';
+
+const DEFAULT_IMG_POS = '50% 50%';
 
 /** 格式化行政區顯示名稱 */
 export const formatLocation = (location: CaseLocation): string =>
@@ -30,11 +34,90 @@ export const parseOptionalFloat = (raw: string): number | null => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
+/** 依起訖時間計算經過時間顯示文字 */
+export const formatElapsedDuration = (
+  startAt?: string,
+  endAt?: string
+): string | null => {
+  if (!startAt || !endAt) return null;
+  const start = new Date(startAt).getTime();
+  const end = new Date(endAt).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
+
+  const diffMinutes = Math.round((end - start) / 60000);
+  if (diffMinutes < 1) return '不到 1 分鐘';
+  if (diffMinutes < 60) return `經過 ${diffMinutes} 分鐘`;
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  const remMinutes = diffMinutes % 60;
+  if (diffHours < 24) {
+    return remMinutes > 0
+      ? `經過 ${diffHours} 小時 ${remMinutes} 分鐘`
+      : `經過 ${diffHours} 小時`;
+  }
+
+  const diffDays = Math.floor(diffHours / 24);
+  const remHours = diffHours % 24;
+  if (diffDays >= 7 && diffDays % 7 === 0 && remHours === 0) {
+    return `經過 ${diffDays / 7} 週`;
+  }
+  return remHours > 0
+    ? `經過 ${diffDays} 天 ${remHours} 小時`
+    : `經過 ${diffDays} 天`;
+};
+
+/** 格式化 YYYY-MM-DDTHH:mm 為可讀時間 */
+export const formatDateTimeDisplay = (raw?: string): string => {
+  if (!raw) return '';
+  return raw.replace('T', ' ');
+};
+
+/** 取得卡片上要顯示的「經過時間」文字 */
+export const getCaseElapsedLabel = (item: AirPurifierCase): string => {
+  const info = item.elapsedTime;
+  if (info?.mode === 'text' && info.text?.trim()) {
+    return info.text.trim();
+  }
+  if (info?.mode === 'exact') {
+    const calculated = formatElapsedDuration(info.startAt, info.endAt);
+    if (calculated) return calculated;
+  }
+
+  const beforeStage =
+    findStageByRole(item.stages, 'competitor_or_before') ?? item.stages[0];
+  const afterStage =
+    findStageByRole(item.stages, 'amway_after') ??
+    item.stages[item.stages.length - 1];
+  const fromStages = formatElapsedDuration(
+    beforeStage?.measuredAt,
+    afterStage?.measuredAt
+  );
+  if (fromStages) return fromStages;
+
+  return '換機實測對比';
+};
+
 /** 依階段角色從 stages 中取得對應階段 */
 export const findStageByRole = (
   stages: TestStage[],
   role: StageRole
 ): TestStage | undefined => stages.find((stage) => stage.role === role);
+
+const resolveStageBeforeImg = (stage?: TestStage) => {
+  if (stage?.evidenceImages.pm03) {
+    return {
+      url: stage.evidenceImages.pm03,
+      pos: stage.evidenceImages.pm03Position || DEFAULT_IMG_POS
+    };
+  }
+  if (stage?.evidenceImages.pm25AndHcho) {
+    return {
+      url: stage.evidenceImages.pm25AndHcho,
+      pos: stage.evidenceImages.pm25AndHchoPosition || DEFAULT_IMG_POS
+    };
+  }
+  return null;
+};
 
 /** 由單一真實來源 stages 衍生卡片摘要數據與代表圖片 */
 export const deriveCaseSummary = (item: AirPurifierCase): CaseSummary => {
@@ -44,6 +127,9 @@ export const deriveCaseSummary = (item: AirPurifierCase): CaseSummary => {
     findStageByRole(item.stages, 'amway_after') ??
     item.stages[item.stages.length - 1];
 
+  const resolvedBefore = resolveStageBeforeImg(beforeStage);
+  const resolvedAfter = resolveStageBeforeImg(afterStage);
+
   return {
     fullLocation: formatLocation(item.location),
     beforePm03: beforeStage?.metrics.pm03 ?? null,
@@ -51,15 +137,17 @@ export const deriveCaseSummary = (item: AirPurifierCase): CaseSummary => {
     beforeFormaldehyde: beforeStage?.metrics.formaldehyde ?? null,
     afterFormaldehyde: afterStage?.metrics.formaldehyde ?? null,
     cardBeforeImg:
-      beforeStage?.evidenceImages.pm03 ??
-      beforeStage?.evidenceImages.pm25AndHcho ??
-      item.filterComparison?.beforeImg ??
-      '',
+      resolvedBefore?.url ?? item.filterComparison?.beforeImg ?? '',
     cardAfterImg:
-      afterStage?.evidenceImages.pm03 ??
-      afterStage?.evidenceImages.pm25AndHcho ??
-      item.filterComparison?.afterImg ??
-      ''
+      resolvedAfter?.url ?? item.filterComparison?.afterImg ?? '',
+    cardBeforePos:
+      resolvedBefore?.pos ??
+      item.filterComparison?.beforePosition ??
+      DEFAULT_IMG_POS,
+    cardAfterPos:
+      resolvedAfter?.pos ??
+      item.filterComparison?.afterPosition ??
+      DEFAULT_IMG_POS
   };
 };
 
@@ -136,6 +224,7 @@ export const buildCaseFromForm = (
       status: 'baseline',
       badge: '① 無空清過濾前',
       caption: '室內原始環境空氣基準值',
+      measuredAt: s0.measuredAt || undefined,
       metrics: {
         pm03: parseOptionalInt(s0.pm03),
         pm25: parseOptionalInt(s0.pm25),
@@ -143,7 +232,9 @@ export const buildCaseFromForm = (
       },
       evidenceImages: {
         pm03: s0.pm03Img || null,
-        pm25AndHcho: s0.pm25Img || null
+        pm25AndHcho: s0.pm25Img || null,
+        pm03Position: s0.pm03ImgPos || DEFAULT_IMG_POS,
+        pm25AndHchoPosition: s0.pm25ImgPos || DEFAULT_IMG_POS
       }
     });
   }
@@ -163,6 +254,7 @@ export const buildCaseFromForm = (
       form.scenario === 'amway_only'
         ? '未開啟清淨機前室內空氣實測'
         : `${brandAlias}出風口實測`,
+    measuredAt: s1.measuredAt || undefined,
     metrics: {
       pm03: parseOptionalInt(s1.pm03),
       pm25: parseOptionalInt(s1.pm25),
@@ -170,7 +262,9 @@ export const buildCaseFromForm = (
     },
     evidenceImages: {
       pm03: s1.pm03Img || null,
-      pm25AndHcho: s1.pm25Img || null
+      pm25AndHcho: s1.pm25Img || null,
+      pm03Position: s1.pm03ImgPos || DEFAULT_IMG_POS,
+      pm25AndHchoPosition: s1.pm25ImgPos || DEFAULT_IMG_POS
     }
   });
 
@@ -188,6 +282,7 @@ export const buildCaseFromForm = (
       s2Pm03 !== null
         ? `同環境換測逸新出風口（${s2Pm03.toLocaleString()} 顆達標）`
         : '同環境換測逸新出風口實測',
+    measuredAt: s2.measuredAt || undefined,
     metrics: {
       pm03: s2Pm03,
       pm25: parseOptionalInt(s2.pm25),
@@ -195,7 +290,9 @@ export const buildCaseFromForm = (
     },
     evidenceImages: {
       pm03: s2.pm03Img || null,
-      pm25AndHcho: s2.pm25Img || null
+      pm25AndHcho: s2.pm25Img || null,
+      pm03Position: s2.pm03ImgPos || DEFAULT_IMG_POS,
+      pm25AndHchoPosition: s2.pm25ImgPos || DEFAULT_IMG_POS
     }
   });
 
@@ -227,6 +324,15 @@ export const buildCaseFromForm = (
     form.filterComparison.beforeImg && form.filterComparison.afterImg
   );
 
+  const elapsedTime: ElapsedTimeInfo =
+    form.elapsedMode === 'text'
+      ? { mode: 'text', text: form.elapsedText.trim() || '經過實測前後對比' }
+      : {
+          mode: 'exact',
+          startAt: s1.measuredAt || undefined,
+          endAt: s2.measuredAt || undefined
+        };
+
   const caseReporter: CaseReporter | undefined = reporter
     ? {
         partnerId: reporter.partnerId,
@@ -245,11 +351,14 @@ export const buildCaseFromForm = (
     flags: { ...form.flags },
     tags,
     testDate: form.testDate || new Date().toISOString().split('T')[0],
+    elapsedTime,
     stages,
     filterComparison: hasFilterImages
       ? {
           beforeImg: form.filterComparison.beforeImg,
-          afterImg: form.filterComparison.afterImg
+          afterImg: form.filterComparison.afterImg,
+          beforePosition: form.filterComparison.beforePosition || DEFAULT_IMG_POS,
+          afterPosition: form.filterComparison.afterPosition || DEFAULT_IMG_POS
         }
       : null,
     isDefaultSample: false,
@@ -257,7 +366,7 @@ export const buildCaseFromForm = (
   };
 };
 
-const stageToFormInput = (stage?: TestStage) => ({
+const stageToFormInput = (stage?: TestStage): StageFormInput => ({
   pm25:
     stage?.metrics.pm25 !== null && stage?.metrics.pm25 !== undefined
       ? String(stage.metrics.pm25)
@@ -268,11 +377,14 @@ const stageToFormInput = (stage?: TestStage) => ({
       ? String(stage.metrics.formaldehyde)
       : '',
   pm25Img: stage?.evidenceImages.pm25AndHcho ?? '',
+  pm25ImgPos: stage?.evidenceImages.pm25AndHchoPosition ?? DEFAULT_IMG_POS,
   pm03:
     stage?.metrics.pm03 !== null && stage?.metrics.pm03 !== undefined
       ? String(stage.metrics.pm03)
       : '',
-  pm03Img: stage?.evidenceImages.pm03 ?? ''
+  pm03Img: stage?.evidenceImages.pm03 ?? '',
+  pm03ImgPos: stage?.evidenceImages.pm03Position ?? DEFAULT_IMG_POS,
+  measuredAt: stage?.measuredAt ?? ''
 });
 
 /** 將既有案件反轉為表單編輯初始值 */
@@ -291,6 +403,8 @@ export const caseToFormState = (item: AirPurifierCase): ReportFormState => {
     brandAlias: item.brandAlias,
     filterAge: item.filterAge,
     testDate: item.testDate,
+    elapsedMode: item.elapsedTime?.mode ?? 'text',
+    elapsedText: item.elapsedTime?.text ?? '',
     odorDescription: item.odorDescription,
     flags: { ...item.flags },
     stages: {
@@ -300,7 +414,9 @@ export const caseToFormState = (item: AirPurifierCase): ReportFormState => {
     },
     filterComparison: {
       beforeImg: item.filterComparison?.beforeImg ?? '',
-      afterImg: item.filterComparison?.afterImg ?? ''
+      afterImg: item.filterComparison?.afterImg ?? '',
+      beforePosition: item.filterComparison?.beforePosition ?? DEFAULT_IMG_POS,
+      afterPosition: item.filterComparison?.afterPosition ?? DEFAULT_IMG_POS
     }
   };
 };

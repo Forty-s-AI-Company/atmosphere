@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ArrowRight,
   Camera,
+  Clock,
+  FileText,
   MapPin,
   Pencil,
   ShieldCheck,
@@ -11,7 +13,7 @@ import {
 } from 'lucide-react';
 import { AIR_QUALITY_THRESHOLDS } from '../constants/airQuality';
 import type { AirPurifierCase } from '../types/case';
-import { deriveCaseSummary } from '../utils/caseHelpers';
+import { deriveCaseSummary, getCaseElapsedLabel } from '../utils/caseHelpers';
 
 interface CaseCardProps {
   item: AirPurifierCase;
@@ -19,6 +21,8 @@ interface CaseCardProps {
   canManage: boolean;
   onToggleSwap: (id: string) => void;
   onOpenLightbox: (item: AirPurifierCase) => void;
+  onOpenNote: (item: AirPurifierCase) => void;
+  onZoomImage: (imageUrl: string, title: string) => void;
   onEdit: (item: AirPurifierCase) => void;
   onDelete: (id: string) => void;
 }
@@ -81,8 +85,12 @@ function MetricTile({
     : 'text-orange-800/80';
 
   return (
-    <div className={`rounded-xl border p-2 sm:p-2.5 lg:p-4 transition-colors ${containerStyle}`}>
-      <div className={`flex items-center justify-between text-[11px] sm:text-xs font-extrabold ${titleColor}`}>
+    <div
+      className={`rounded-xl border p-2 sm:p-2.5 lg:p-4 transition-colors ${containerStyle}`}
+    >
+      <div
+        className={`flex items-center justify-between text-[11px] sm:text-xs font-extrabold ${titleColor}`}
+      >
         <span>{label}</span>
         {isSafeState ? (
           <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
@@ -97,7 +105,9 @@ function MetricTile({
 
       {!isSwapped ? (
         <div className="my-1 lg:my-1.5 flex items-baseline gap-1">
-          <span className={`text-xl sm:text-2xl lg:text-4xl font-black tracking-tight leading-none ${valueColor}`}>
+          <span
+            className={`text-xl sm:text-2xl lg:text-4xl font-black tracking-tight leading-none ${valueColor}`}
+          >
             {beforeValue !== null ? formatValue(beforeValue) : '--'}
           </span>
           <span className={`text-xs font-extrabold ${unitColor}`}>{unit}</span>
@@ -111,11 +121,15 @@ function MetricTile({
           <span className="text-xl sm:text-2xl lg:text-3xl font-black text-emerald-600 leading-none">
             {afterValue !== null ? formatValue(afterValue) : '--'}
           </span>
-          <span className="text-xs font-extrabold text-emerald-700">{unit}</span>
+          <span className="text-xs font-extrabold text-emerald-700">
+            {unit}
+          </span>
         </div>
       )}
 
-      <div className={`text-[10px] sm:text-[11px] font-bold flex items-center gap-1 ${footerColor}`}>
+      <div
+        className={`text-[10px] sm:text-[11px] font-bold flex items-center gap-1 ${footerColor}`}
+      >
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
         {standardText}
       </div>
@@ -129,6 +143,8 @@ export function CaseCard({
   canManage,
   onToggleSwap,
   onOpenLightbox,
+  onOpenNote,
+  onZoomImage,
   onEdit,
   onDelete
 }: CaseCardProps) {
@@ -137,6 +153,10 @@ export function CaseCard({
   const activeCardImg = isSwapped
     ? summary.cardAfterImg
     : summary.cardBeforeImg;
+  const activeCardPos = isSwapped
+    ? summary.cardAfterPos
+    : summary.cardBeforePos;
+
   const isPmDanger =
     summary.beforePm03 !== null &&
     summary.beforePm03 >= AIR_QUALITY_THRESHOLDS.pm03SafeMax;
@@ -149,6 +169,8 @@ export function CaseCard({
     ? '⚠ 過濾前室內空氣實測'
     : '⚠ 實測前 / 他牌出風口實拍';
 
+  const elapsedLabel = getCaseElapsedLabel(item);
+
   return (
     <article className="h-full min-h-full shrink-0 snap-start bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col">
       <div className="flex-1 min-h-0 flex flex-col sm:flex-row">
@@ -160,10 +182,13 @@ export function CaseCard({
           onKeyDown={(e) => e.key === 'Enter' && onOpenLightbox(item)}
           style={
             activeCardImg
-              ? { backgroundImage: `url("${activeCardImg}")` }
+              ? {
+                  backgroundImage: `url("${activeCardImg}")`,
+                  backgroundPosition: activeCardPos
+                }
               : undefined
           }
-          className="relative sm:w-5/12 lg:w-1/2 shrink-0 h-44 sm:h-full cursor-pointer bg-cover bg-center bg-slate-900 flex items-center justify-center transition-all duration-300"
+          className="relative sm:w-5/12 lg:w-1/2 shrink-0 h-44 sm:h-full cursor-pointer bg-cover bg-slate-900 flex items-center justify-center transition-all duration-300"
         >
           {!activeCardImg && (
             <div className="flex flex-col items-center gap-1.5 text-slate-400 text-xs font-bold">
@@ -234,32 +259,44 @@ export function CaseCard({
             >
               {isSwapped ? '✓ 換測安麗逸新後實拍' : beforeBadgeLabel}
             </span>
+
+            {activeCardImg && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onZoomImage(activeCardImg, item.brandAlias);
+                }}
+                aria-label="放大檢視完整圖片"
+                title="放大看全圖"
+                className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-white border border-white/20 shadow transition shrink-0"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* 右側機型、儀表板與操作按鈕 */}
+        {/* 右側機型、儀表板與操作按鈕（省空間精簡版，備註收進右下角筆記鈕） */}
         <div className="flex-1 p-2.5 sm:p-3.5 lg:p-5 flex flex-col justify-between min-w-0 min-h-0 overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 lg:pb-2.5 border-b border-slate-100">
+          <div className="flex-1 min-h-0 flex flex-col justify-center">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
               <h2 className="text-sm sm:text-base lg:text-xl font-black text-slate-900 leading-tight truncate">
                 {item.brandAlias}
               </h2>
               <span
-                className={`text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
-                  item.flags.filterIsNew
-                    ? 'bg-amber-100 text-amber-900'
+                className={`inline-flex items-center gap-1 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-md shrink-0 transition-colors ${
+                  isSwapped
+                    ? 'bg-emerald-600 text-white shadow-xs'
                     : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                {item.filterAge}
+                <Clock className="w-3 h-3 shrink-0" />
+                <span>{isSwapped ? elapsedLabel : `實測 ${item.testDate}`}</span>
               </span>
             </div>
 
-            <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
-              {item.odorDescription}（實測日：{item.testDate}）
-            </p>
-
-            <div className="mt-2 lg:mt-3.5 grid grid-cols-2 gap-2 lg:gap-3">
+            <div className="mt-2.5 lg:mt-4 grid grid-cols-2 gap-2 lg:gap-3">
               <MetricTile
                 label={isAmwayOnly ? '室內/出風 PM0.3' : '出風口 PM0.3'}
                 unit="顆"
@@ -284,17 +321,6 @@ export function CaseCard({
                 formatValue={(val) => val.toFixed(2)}
               />
             </div>
-
-            <div className="mt-2 lg:mt-3 flex flex-wrap gap-1">
-              {item.tags.map((tag, idx) => (
-                <span
-                  key={idx}
-                  className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
           </div>
 
           <div className="mt-2 lg:mt-3 pt-2 lg:pt-3 border-t border-slate-100 flex items-center gap-2 shrink-0 pr-14">
@@ -317,6 +343,16 @@ export function CaseCard({
             >
               <ZoomIn className="w-4 h-4 text-sky-400 shrink-0" />
               <span>放大對比</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenNote(item)}
+              aria-label="查看實測備註"
+              title="查看現場筆記與備註"
+              className="min-h-[36px] lg:min-h-[42px] px-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0 transition"
+            >
+              <FileText className="w-4 h-4" />
             </button>
           </div>
         </div>

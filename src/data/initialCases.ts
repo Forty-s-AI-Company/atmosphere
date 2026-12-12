@@ -17,6 +17,11 @@ export const INITIAL_CASES: AirPurifierCase[] = [
     },
     tags: ['#出風口有霉味', '#家有過敏兒', '#三階段完整實測'],
     testDate: '2026-12-07',
+    elapsedTime: {
+      mode: 'exact',
+      startAt: '2026-12-07T14:00',
+      endAt: '2026-12-07T14:20'
+    },
     isDefaultSample: true,
     stages: [
       {
@@ -75,6 +80,11 @@ export const INITIAL_CASES: AirPurifierCase[] = [
     },
     tags: ['#出風口有酸味', '#家有過敏兒', '#海線風沙大'],
     testDate: '2026-12-06',
+    elapsedTime: {
+      mode: 'exact',
+      startAt: '2026-12-06T15:10',
+      endAt: '2026-12-06T15:40'
+    },
     isDefaultSample: true,
     stages: [
       {
@@ -121,6 +131,10 @@ export const INITIAL_CASES: AirPurifierCase[] = [
     },
     tags: ['#新家裝潢甲醛', '#出風口有異味', '#高濃度實測'],
     testDate: '2026-12-05',
+    elapsedTime: {
+      mode: 'text',
+      text: '運轉 5 分鐘後'
+    },
     isDefaultSample: true,
     stages: [
       {
@@ -164,6 +178,11 @@ export const INITIAL_CASES: AirPurifierCase[] = [
     },
     tags: ['#逸新單機前後對比', '#剛換新濾網仍超標', '#養貓家庭'],
     testDate: '2026-12-08',
+    elapsedTime: {
+      mode: 'exact',
+      startAt: '2026-12-01T10:00',
+      endAt: '2026-12-08T10:00'
+    },
     isDefaultSample: true,
     stages: [
       {

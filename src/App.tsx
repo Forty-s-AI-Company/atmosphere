@@ -3,9 +3,11 @@ import { CheckCircle2, Plus, Settings } from 'lucide-react';
 import { AppHeader } from './components/AppHeader';
 import { AuthModal, type AuthTab } from './components/AuthModal';
 import { CaseCard } from './components/CaseCard';
+import { CaseNoteModal } from './components/CaseNoteModal';
 import { ComparisonLightbox } from './components/ComparisonLightbox';
 import { FilterPopover } from './components/FilterPopover';
 import { FilterSidebar } from './components/FilterSidebar';
+import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { MyReportsModal } from './components/MyReportsModal';
 import { PortraitOverlay } from './components/PortraitOverlay';
 import { ReportModal } from './components/ReportModal';
@@ -78,6 +80,12 @@ export default function App() {
   const [swappedCards, setSwappedCards] = useState<Record<string, boolean>>({});
   const [lightboxCase, setLightboxCase] = useState<AirPurifierCase | null>(null);
   const [lightboxTab, setLightboxTab] = useState<EvidenceTab>('pm25_hcho');
+  const [noteCase, setNoteCase] = useState<AirPurifierCase | null>(null);
+  const [zoomedImage, setZoomedImage] = useState<{
+    url: string;
+    title: string;
+  } | null>(null);
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCase, setEditingCase] = useState<AirPurifierCase | null>(null);
   const [showMyReportsModal, setShowMyReportsModal] = useState(false);
@@ -88,7 +96,7 @@ export default function App() {
   const [pendingAddAfterAuth, setPendingAddAfterAuth] = useState(false);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
 
-  // 若已登入且目前網址尚未帶 ID，自動將網址補上 /{partnerId}，方便夥伴直接複製或 Safari 分享
+  // 若已登入且目前網址尚未帶 ID，自動將網址補上 /{partnerId}
   useEffect(() => {
     if (partnerAuth.currentPartner && !urlPartnerId) {
       const id = partnerAuth.currentPartner.partnerId;
@@ -168,6 +176,10 @@ export default function App() {
     setLightboxCase(item);
   };
 
+  const handleZoomImage = (url: string, title: string) => {
+    setZoomedImage({ url, title });
+  };
+
   const handleEditCase = (item: AirPurifierCase) => {
     setShowMyReportsModal(false);
     setEditingCase(item);
@@ -179,6 +191,9 @@ export default function App() {
       await airCases.deleteCase(id);
       if (lightboxCase?.id === id) {
         setLightboxCase(null);
+      }
+      if (noteCase?.id === id) {
+        setNoteCase(null);
       }
       showToast('🗑️ 已移除該筆實測案例');
     } catch (error) {
@@ -230,7 +245,16 @@ export default function App() {
       isPortraitView={viewport.isPortraitView}
       isContainedInFrame={isFrameVisible}
       onChangeTab={setLightboxTab}
+      onZoomImage={handleZoomImage}
       onClose={() => setLightboxCase(null)}
+    />
+  );
+
+  const noteNode = noteCase && (
+    <CaseNoteModal
+      item={noteCase}
+      isContainedInFrame={isFrameVisible}
+      onClose={() => setNoteCase(null)}
     />
   );
 
@@ -512,6 +536,8 @@ export default function App() {
                           canManage={!item.isDefaultSample && isOwner}
                           onToggleSwap={handleToggleSwap}
                           onOpenLightbox={handleOpenLightbox}
+                          onOpenNote={(target) => setNoteCase(target)}
+                          onZoomImage={handleZoomImage}
                           onEdit={handleEditCase}
                           onDelete={handleDeleteCase}
                         />
@@ -525,6 +551,7 @@ export default function App() {
             {isFrameVisible && floatingActionsNode}
             {isFrameVisible && myReportsNode}
             {isFrameVisible && lightboxNode}
+            {isFrameVisible && noteNode}
             {isFrameVisible && settingsNode}
             {isFrameVisible && authNode}
           </div>
@@ -534,6 +561,7 @@ export default function App() {
       {!isFrameVisible && floatingActionsNode}
       {!isFrameVisible && myReportsNode}
       {!isFrameVisible && lightboxNode}
+      {!isFrameVisible && noteNode}
       {!isFrameVisible && settingsNode}
       {!isFrameVisible && authNode}
 
@@ -547,6 +575,9 @@ export default function App() {
               if (lightboxCase?.id === updated.id) {
                 setLightboxCase(updated);
               }
+              if (noteCase?.id === updated.id) {
+                setNoteCase(updated);
+              }
               setShowAddModal(false);
               setEditingCase(null);
               showToast('✅ 已更新實測案例內容');
@@ -556,11 +587,20 @@ export default function App() {
               showToast('✅ 已發布多階段實測案例！可點擊「🔍 放大對比」檢視分頁');
             }
           }}
+          onZoomImage={handleZoomImage}
           onNotify={showToast}
           onClose={() => {
             setShowAddModal(false);
             setEditingCase(null);
           }}
+        />
+      )}
+
+      {zoomedImage && (
+        <ImagePreviewModal
+          imageUrl={zoomedImage.url}
+          title={zoomedImage.title}
+          onClose={() => setZoomedImage(null)}
         />
       )}
     </div>

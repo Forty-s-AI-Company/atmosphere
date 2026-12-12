@@ -9,6 +9,7 @@ export interface ResolvedTaiwanLocation {
 export interface ExtractedPhotoInfo {
   location: ResolvedTaiwanLocation | null;
   testDate: string | null;
+  measuredAt: string | null;
 }
 
 const normalizeTai = (text: string): string => text.replace(/臺/g, '台').trim();
@@ -167,11 +168,22 @@ const formatDateYmd = (date: Date): string | null => {
   return `${year}-${month}-${day}`;
 };
 
-/** 從上傳圖片原始檔擷取 EXIF 拍攝日期與 GPS 地點 */
+const formatDateTimeLocal = (date: Date): string | null => {
+  if (Number.isNaN(date.getTime())) return null;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hour = String(date.getHours()).padStart(2, '0');
+  const minute = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hour}:${minute}`;
+};
+
+/** 從上傳圖片原始檔擷取 EXIF 拍攝日期時間與 GPS 地點 */
 export const extractPhotoMetadata = async (
   file: File
 ): Promise<ExtractedPhotoInfo> => {
   let testDate: string | null = null;
+  let measuredAt: string | null = null;
   let location: ResolvedTaiwanLocation | null = null;
 
   try {
@@ -183,6 +195,7 @@ export const extractPhotoMetadata = async (
     const rawDate = parsed?.DateTimeOriginal ?? parsed?.CreateDate;
     if (rawDate instanceof Date) {
       testDate = formatDateYmd(rawDate);
+      measuredAt = formatDateTimeLocal(rawDate);
     }
   } catch {
     // 無 EXIF 日期資訊時略過
@@ -203,5 +216,5 @@ export const extractPhotoMetadata = async (
     // 無 GPS EXIF 資訊時略過
   }
 
-  return { location, testDate };
+  return { location, testDate, measuredAt };
 };
