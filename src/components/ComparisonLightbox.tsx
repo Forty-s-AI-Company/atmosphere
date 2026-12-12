@@ -211,7 +211,11 @@ export function ComparisonLightbox({
     ? 'p-3'
     : 'p-4';
   const dialogFrameClass = isCompactDevice
-    ? 'w-full h-full rounded-none border-0'
+    ? `w-full h-full rounded-none border-0 ${
+        !isContainedInFrame
+          ? 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]'
+          : ''
+      }`
     : isContainedInFrame
     ? 'w-full h-full max-w-6xl rounded-2xl border border-slate-700'
     : 'w-full max-w-6xl h-[90vh] rounded-3xl border border-slate-700';
@@ -228,7 +232,11 @@ export function ComparisonLightbox({
         {/* 全螢幕頂部深色標題列（手機版直接覆蓋原生 Header） */}
         <div
           className={`bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0 ${
-            isCompactDevice ? 'px-3 py-2' : 'px-4 py-3'
+            isCompactDevice
+              ? !isContainedInFrame
+                ? 'px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2'
+                : 'px-3 py-2'
+              : 'px-4 py-3'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">

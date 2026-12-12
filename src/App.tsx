@@ -176,7 +176,13 @@ export default function App() {
   );
 
   return (
-    <div className="w-full h-screen bg-slate-950 flex flex-col overflow-hidden font-sans select-none sm:select-auto">
+    <div
+      className={`w-full h-dvh flex flex-col overflow-hidden font-sans select-none sm:select-auto ${
+        isFrameVisible
+          ? 'bg-slate-950'
+          : 'bg-slate-100 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]'
+      }`}
+    >
       {toastMessage && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] bg-slate-900/95 text-white px-4 py-2.5 rounded-full shadow-2xl text-xs font-bold flex items-center gap-2 whitespace-nowrap border border-slate-700">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />

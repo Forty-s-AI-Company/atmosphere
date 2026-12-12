@@ -189,7 +189,7 @@ export function CaseCard({
 
         {/* 右側機型、儀表板與操作按鈕 */}
         <div className="flex-1 p-2.5 sm:p-3.5 lg:p-5 flex flex-col justify-between min-w-0 min-h-0 overflow-hidden">
-          <div className="min-h-0">
+          <div className="flex-1 min-h-0 overflow-y-auto">
             <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 lg:pb-2.5 border-b border-slate-100">
               <h2 className="text-sm sm:text-base lg:text-xl font-black text-slate-900 leading-tight truncate">
                 {item.brandAlias}

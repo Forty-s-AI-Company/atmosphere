@@ -21,7 +21,7 @@ export function AppHeader({
   filterPopoverSlot
 }: AppHeaderProps) {
   return (
-    <header className="relative h-13 shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <header className="relative min-h-13 shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 pt-[calc(0.375rem+env(safe-area-inset-top))] pb-1.5 flex items-center justify-between gap-2 z-30">
       <div className="flex items-center gap-2 min-w-0">
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-black tracking-wide shrink-0">
           <Activity className="w-3.5 h-3.5" />
