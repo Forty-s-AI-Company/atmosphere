@@ -9,7 +9,6 @@ import { FilterPopover } from './components/FilterPopover';
 import { FilterSidebar } from './components/FilterSidebar';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { MyReportsModal } from './components/MyReportsModal';
-import { PortraitOverlay } from './components/PortraitOverlay';
 import { ReportModal } from './components/ReportModal';
 import { SettingsModal } from './components/SettingsModal';
 import { useAirCases } from './hooks/useAirCases';
@@ -262,6 +261,7 @@ export default function App() {
     <SettingsModal
       viewportMode={viewport.viewportMode}
       mobileOrientation={viewport.mobileOrientation}
+      tabletOrientation={viewport.tabletOrientation}
       isContainedInFrame={isFrameVisible}
       cloudReady={airCases.cloudReady}
       currentPartner={partnerAuth.currentPartner}
@@ -300,6 +300,7 @@ export default function App() {
         setFilterPopoverOpen(false);
       }}
       onToggleMobileOrientation={viewport.toggleMobileOrientation}
+      onToggleTabletOrientation={viewport.toggleTabletOrientation}
       onResetDefaultCases={() => {
         airCases.resetToDefaultCases();
         showToast('🔄 已還原預設示範資料庫');
@@ -430,13 +431,6 @@ export default function App() {
               : 'w-full h-full'
           }`}
         >
-          {viewport.showPortraitOverlay && (
-            <PortraitOverlay
-              onActivateLandscape={viewport.activateLandscape}
-              onBypassPortrait={() => viewport.setBypassPortrait(true)}
-            />
-          )}
-
           {/* 應用程式內部旋轉容器 */}
           <div
             style={
@@ -533,6 +527,7 @@ export default function App() {
                           key={item.id}
                           item={item}
                           isSwapped={Boolean(swappedCards[item.id])}
+                          isPortraitView={viewport.isPortraitView}
                           canManage={!item.isDefaultSample && isOwner}
                           onToggleSwap={handleToggleSwap}
                           onOpenLightbox={handleOpenLightbox}

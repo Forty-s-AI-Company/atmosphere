@@ -320,9 +320,9 @@ export function ComparisonLightbox({
         </div>
 
         <div
-          className={`flex-1 min-h-0 overflow-hidden ${
-            isCompactDevice ? 'p-2' : 'p-4'
-          }`}
+          className={`flex-1 min-h-0 ${
+            isPortraitView ? 'overflow-y-auto' : 'overflow-hidden'
+          } ${isCompactDevice ? 'p-2' : 'p-4'}`}
         >
           {activeTab === 'pm25_hcho' && (
             <div
@@ -351,7 +351,7 @@ export function ComparisonLightbox({
                   return (
                     <div
                       key={stage.id}
-                      className={`h-full min-h-0 rounded-2xl border-2 bg-white overflow-hidden shadow-xs flex flex-row ${borderClass}`}
+                      className={`h-full min-h-[145px] rounded-2xl border-2 bg-white overflow-hidden shadow-xs flex flex-row ${borderClass}`}
                     >
                       <StageImageBanner
                         imageUrl={stage.evidenceImages.pm25AndHcho}
@@ -469,7 +469,7 @@ export function ComparisonLightbox({
                   return (
                     <div
                       key={stage.id}
-                      className={`h-full min-h-0 rounded-2xl border-2 bg-white overflow-hidden shadow-xs flex flex-row ${borderClass}`}
+                      className={`h-full min-h-[145px] rounded-2xl border-2 bg-white overflow-hidden shadow-xs flex flex-row ${borderClass}`}
                     >
                       <StageImageBanner
                         imageUrl={stage.evidenceImages.pm03}

@@ -18,6 +18,7 @@ import { deriveCaseSummary, getCaseElapsedLabel } from '../utils/caseHelpers';
 interface CaseCardProps {
   item: AirPurifierCase;
   isSwapped: boolean;
+  isPortraitView: boolean;
   canManage: boolean;
   onToggleSwap: (id: string) => void;
   onOpenLightbox: (item: AirPurifierCase) => void;
@@ -140,6 +141,7 @@ function MetricTile({
 export function CaseCard({
   item,
   isSwapped,
+  isPortraitView,
   canManage,
   onToggleSwap,
   onOpenLightbox,
@@ -173,8 +175,12 @@ export function CaseCard({
 
   return (
     <article className="h-full min-h-full shrink-0 snap-start bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col">
-      <div className="flex-1 min-h-0 flex flex-col sm:flex-row">
-        {/* 左側實拍圖片 */}
+      <div
+        className={`flex-1 min-h-0 flex ${
+          isPortraitView ? 'flex-col' : 'flex-row'
+        }`}
+      >
+        {/* 實拍圖片（直式自動填滿剩餘上半部空間；橫向維持左側固定比例） */}
         <div
           onClick={() => onOpenLightbox(item)}
           role="button"
@@ -188,7 +194,11 @@ export function CaseCard({
                 }
               : undefined
           }
-          className="relative sm:w-5/12 lg:w-1/2 shrink-0 h-44 sm:h-full cursor-pointer bg-cover bg-slate-900 flex items-center justify-center transition-all duration-300"
+          className={`relative shrink-0 cursor-pointer bg-cover bg-slate-900 flex items-center justify-center transition-all duration-300 ${
+            isPortraitView
+              ? 'flex-1 min-h-[180px] w-full'
+              : 'w-5/12 lg:w-1/2 h-full'
+          }`}
         >
           {!activeCardImg && (
             <div className="flex flex-col items-center gap-1.5 text-slate-400 text-xs font-bold">
@@ -277,9 +287,21 @@ export function CaseCard({
           </div>
         </div>
 
-        {/* 右側機型、儀表板與操作按鈕（省空間精簡版，備註收進右下角筆記鈕） */}
-        <div className="flex-1 p-2.5 sm:p-3.5 lg:p-5 flex flex-col justify-between min-w-0 min-h-0 overflow-hidden">
-          <div className="flex-1 min-h-0 flex flex-col justify-center">
+        {/* 機型、儀表板與操作按鈕（直式緊貼底部呈現、過矮時可滾動；橫向維持右側滿高） */}
+        <div
+          className={`flex flex-col justify-between min-w-0 ${
+            isPortraitView
+              ? 'shrink-0 max-h-[60%] overflow-y-auto p-3 sm:p-4'
+              : 'flex-1 min-h-0 overflow-hidden p-2.5 sm:p-3.5 lg:p-5'
+          }`}
+        >
+          <div
+            className={
+              isPortraitView
+                ? 'shrink-0'
+                : 'flex-1 min-h-0 flex flex-col justify-center'
+            }
+          >
             <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
               <h2 className="text-sm sm:text-base lg:text-xl font-black text-slate-900 leading-tight truncate">
                 {item.brandAlias}

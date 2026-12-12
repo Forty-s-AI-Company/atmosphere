@@ -26,6 +26,7 @@ import { LineGuideModal } from './LineGuideModal';
 interface SettingsModalProps {
   viewportMode: ViewportMode;
   mobileOrientation: MobileOrientation;
+  tabletOrientation: MobileOrientation;
   isContainedInFrame: boolean;
   cloudReady: boolean;
   currentPartner: PartnerProfile | null;
@@ -37,6 +38,7 @@ interface SettingsModalProps {
   onLogout: () => void;
   onSelectViewport: (mode: ViewportMode) => void;
   onToggleMobileOrientation: () => void;
+  onToggleTabletOrientation: () => void;
   onResetDefaultCases: () => void;
   onClose: () => void;
 }
@@ -52,6 +54,7 @@ const VIEWPORT_ICONS: Record<ViewportMode, typeof Maximize2> = {
 export function SettingsModal({
   viewportMode,
   mobileOrientation,
+  tabletOrientation,
   isContainedInFrame,
   cloudReady,
   currentPartner,
@@ -63,6 +66,7 @@ export function SettingsModal({
   onLogout,
   onSelectViewport,
   onToggleMobileOrientation,
+  onToggleTabletOrientation,
   onResetDefaultCases,
   onClose
 }: SettingsModalProps) {
@@ -77,6 +81,10 @@ export function SettingsModal({
       ? mobileOrientation === 'portrait'
         ? '390×780 (手機直式)'
         : '844×390 (手機橫式)'
+      : viewportMode === 'tablet'
+      ? tabletOrientation === 'portrait'
+        ? '768×1024 (平板直式)'
+        : '1024×720 (平板橫式)'
       : activePreset?.desc ?? '';
 
   const handleSaveLine = async (e: FormEvent) => {
@@ -292,6 +300,21 @@ export function SettingsModal({
                     {mobileOrientation === 'portrait'
                       ? '直拿 ↔ 切換為手機橫放'
                       : '橫放 ↔ 切換為手機直拿'}
+                  </span>
+                </button>
+              )}
+
+              {viewportMode === 'tablet' && (
+                <button
+                  type="button"
+                  onClick={onToggleTabletOrientation}
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 transition"
+                >
+                  <RotateCw className="w-4 h-4" />
+                  <span>
+                    {tabletOrientation === 'portrait'
+                      ? '直拿 ↔ 切換為平板橫放'
+                      : '橫放 ↔ 切換為平板直拿'}
                   </span>
                 </button>
               )}

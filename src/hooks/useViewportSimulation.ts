@@ -9,6 +9,8 @@ export function useViewportSimulation(showToast: (msg: string) => void) {
   const [viewportMode, setViewportMode] = useState<ViewportMode>('auto');
   const [mobileOrientation, setMobileOrientation] =
     useState<MobileOrientation>('portrait');
+  const [tabletOrientation, setTabletOrientation] =
+    useState<MobileOrientation>('landscape');
   const [windowSize, setWindowSize] = useState<{
     width: number;
     height: number;
@@ -18,10 +20,9 @@ export function useViewportSimulation(showToast: (msg: string) => void) {
       : { width: 1280, height: 800 }
   );
   const [forceLandscape, setForceLandscape] = useState(false);
-  const [bypassPortrait, setBypassPortrait] = useState(false);
 
   const windowPortrait =
-    windowSize.height > windowSize.width && windowSize.width < 768;
+    windowSize.height > windowSize.width && windowSize.width < 1024;
 
   useEffect(() => {
     const handleResize = () => {
@@ -29,7 +30,7 @@ export function useViewportSimulation(showToast: (msg: string) => void) {
       const height = window.innerHeight;
       setWindowSize({ width, height });
 
-      const portrait = height > width && width < 768;
+      const portrait = height > width && width < 1024;
       if (!portrait && forceLandscape && viewportMode === 'auto') {
         setForceLandscape(false);
       }
@@ -47,16 +48,23 @@ export function useViewportSimulation(showToast: (msg: string) => void) {
   const selectViewport = useCallback((mode: ViewportMode) => {
     setViewportMode(mode);
     setForceLandscape(false);
-    setBypassPortrait(false);
     if (mode === 'mobile') {
       setMobileOrientation('portrait');
+    } else if (mode === 'tablet') {
+      setTabletOrientation('landscape');
     }
   }, []);
 
   const toggleMobileOrientation = useCallback(() => {
     setForceLandscape(false);
-    setBypassPortrait(false);
     setMobileOrientation((prev) =>
+      prev === 'portrait' ? 'landscape' : 'portrait'
+    );
+  }, []);
+
+  const toggleTabletOrientation = useCallback(() => {
+    setForceLandscape(false);
+    setTabletOrientation((prev) =>
       prev === 'portrait' ? 'landscape' : 'portrait'
     );
   }, []);
@@ -96,6 +104,8 @@ export function useViewportSimulation(showToast: (msg: string) => void) {
   const isEffectivePortrait =
     viewportMode === 'mobile'
       ? mobileOrientation === 'portrait'
+      : viewportMode === 'tablet'
+      ? tabletOrientation === 'portrait'
       : viewportMode === 'auto'
       ? windowPortrait
       : false;
@@ -108,9 +118,6 @@ export function useViewportSimulation(showToast: (msg: string) => void) {
 
   const isPortraitView = isEffectivePortrait && !forceLandscape;
 
-  const showPortraitOverlay =
-    isEffectivePortrait && !forceLandscape && !bypassPortrait;
-
   const getDeviceFrameStyle = (): CSSProperties => {
     if (viewportMode === 'auto' || viewportMode === 'desktop') {
       return { width: '100%', height: '100%' };
@@ -121,7 +128,9 @@ export function useViewportSimulation(showToast: (msg: string) => void) {
         : { width: '844px', height: '390px', maxWidth: '100%', maxHeight: '100%' };
     }
     if (viewportMode === 'tablet') {
-      return { width: '1024px', height: '720px', maxWidth: '100%', maxHeight: '100%' };
+      return tabletOrientation === 'portrait'
+        ? { width: '768px', height: '1024px', maxWidth: '100%', maxHeight: '100%' }
+        : { width: '1024px', height: '720px', maxWidth: '100%', maxHeight: '100%' };
     }
     return { width: '1280px', height: '760px', maxWidth: '100%', maxHeight: '100%' };
   };
@@ -129,15 +138,15 @@ export function useViewportSimulation(showToast: (msg: string) => void) {
   return {
     viewportMode,
     mobileOrientation,
+    tabletOrientation,
     forceLandscape,
     isCompactDevice,
     isPortraitView,
-    showPortraitOverlay,
     selectViewport,
     toggleMobileOrientation,
+    toggleTabletOrientation,
     activateLandscape,
     exitLandscape,
-    setBypassPortrait,
     getDeviceFrameStyle
   };
 }
