@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Camera,
   ChevronDown,
   Clock,
+  FileText,
   Loader2,
   LocateFixed,
   Move,
@@ -42,6 +45,7 @@ import {
   extractPhotoMetadata
 } from '../utils/locationHelpers';
 import { ImageCropModal } from './ImageCropModal';
+import { NoteEditorModal } from './NoteEditorModal';
 
 interface ReportModalProps {
   currentPartner: PartnerProfile | null;
@@ -111,6 +115,7 @@ interface ImageUploadSlotProps {
   borderToneClass: string;
   buttonToneClass: string;
   heightClass?: string;
+  detectedBadge?: string | null;
   isScanningOcr?: boolean;
   onScanOcr?: () => void;
   onUploadFile: (file: File) => void;
@@ -125,7 +130,8 @@ function ImageUploadSlot({
   uploadLabel,
   borderToneClass,
   buttonToneClass,
-  heightClass = 'h-28',
+  heightClass = 'h-40 sm:h-44',
+  detectedBadge = null,
   isScanningOcr = false,
   onScanOcr,
   onUploadFile,
@@ -170,7 +176,7 @@ function ImageUploadSlot({
               onClick={onScanOcr}
               aria-label="辨識螢幕數字"
               title="使用本機免費 OCR 辨識螢幕數字"
-              className="absolute bottom-1.5 left-1.5 px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-emerald-700 disabled:opacity-75 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs transition"
+              className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-slate-900/85 hover:bg-emerald-700 disabled:opacity-75 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition"
             >
               {isScanningOcr ? (
                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -180,33 +186,38 @@ function ImageUploadSlot({
               <span>{isScanningOcr ? 'OCR 辨識中...' : '辨識數字'}</span>
             </button>
           )}
-          <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+          {detectedBadge && (
+            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-lg bg-emerald-950/85 text-emerald-200 border border-emerald-400/30 text-[10px] font-black shadow-xs">
+              {detectedBadge}
+            </span>
+          )}
+          <div className="absolute top-2 right-2 flex items-center gap-1.5">
             <button
               type="button"
               onClick={onZoom}
               aria-label="放大檢視全圖"
               title="放大看全圖"
-              className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-sky-600 transition"
+              className="p-2 rounded-lg bg-black/75 text-white hover:bg-sky-600 transition"
             >
-              <ZoomIn className="w-3.5 h-3.5" />
+              <ZoomIn className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onOpenCrop}
               aria-label="調整圖片裁切位置"
               title="調整裁切位置"
-              className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-amber-600 transition"
+              className="p-2 rounded-lg bg-black/75 text-white hover:bg-amber-600 transition"
             >
-              <Move className="w-3.5 h-3.5" />
+              <Move className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onClear}
               aria-label="移除已上傳照片"
               title="移除照片"
-              className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-red-600 transition"
+              className="p-2 rounded-lg bg-black/75 text-white hover:bg-red-600 transition"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-4 h-4" />
             </button>
           </div>
         </>
@@ -230,6 +241,7 @@ export function ReportModal({
   onClose
 }: ReportModalProps) {
   const isEditMode = Boolean(editingCase);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const [submitTab, setSubmitTab] = useState<EvidenceTab>('pm25_hcho');
   const [form, setForm] = useState<ReportFormState>(() =>
     editingCase ? caseToFormState(editingCase) : createInitialFormState()
@@ -237,6 +249,7 @@ export function ReportModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [ocrScanningKey, setOcrScanningKey] = useState<string | null>(null);
+  const [showNoteEditor, setShowNoteEditor] = useState(false);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
 
   const updateStageField = (
@@ -575,6 +588,24 @@ export function ReportModal({
   const inputBaseClass =
     'w-full h-[38px] border border-slate-300 bg-white rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800';
 
+  const wizardSteps: Array<{ step: 1 | 2 | 3; label: string }> = [
+    { step: 1, label: '1. 選擇情境' },
+    { step: 2, label: '2. 上傳圖片' },
+    { step: 3, label: '3. 補齊資料' }
+  ];
+
+  const getPm25DetectedBadge = (stageInput: StageFormInput): string | null => {
+    const parts: string[] = [];
+    if (stageInput.pm25.trim()) parts.push(`PM2.5 ${stageInput.pm25.trim()}`);
+    if (stageInput.formaldehyde.trim()) {
+      parts.push(`甲醛 ${stageInput.formaldehyde.trim()}`);
+    }
+    return parts.length > 0 ? parts.join('・') : null;
+  };
+
+  const getPm03DetectedBadge = (stageInput: StageFormInput): string | null =>
+    stageInput.pm03.trim() ? `${stageInput.pm03.trim()} 顆` : null;
+
   return (
     <>
       <div className="fixed inset-0 z-[85] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.625rem,env(safe-area-inset-bottom))]">
@@ -592,10 +623,35 @@ export function ReportModal({
             <button
               type="button"
               onClick={onClose}
+              aria-label="關閉實測表單"
               className="p-1.5 rounded-full hover:bg-slate-800 text-slate-300"
             >
               <X className="w-5 h-5" />
             </button>
+          </div>
+
+          {/* 步驟導覽列 */}
+          <div className="shrink-0 bg-slate-50 border-b border-slate-200 px-3 sm:px-4 py-2 flex items-center gap-1.5">
+            {wizardSteps.map(({ step, label }) => {
+              const isActive = wizardStep === step;
+              const isDone = wizardStep > step;
+              return (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={() => setWizardStep(step)}
+                  className={`flex-1 min-h-[34px] px-2 py-1 rounded-xl text-[11px] sm:text-xs font-black whitespace-nowrap transition ${
+                    isActive
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : isDone
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                        : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           <form
@@ -603,698 +659,827 @@ export function ReportModal({
             className="flex-1 min-h-0 flex flex-col text-xs"
           >
             <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
-              {/* 第一步：情境與基本資料 */}
-              <div className="bg-slate-50 rounded-2xl border border-slate-200 p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-black text-slate-900 text-xs flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-sky-600" />
-                    <span>第一步：選擇實測情境與機器資訊</span>
+              {/* 第一步：只有三個實測情境選項 */}
+              {wizardStep === 1 && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-1.5 font-black text-slate-900 text-sm">
+                    <Sparkles className="w-4 h-4 text-sky-600 shrink-0" />
+                    <span>第一步：請選擇本次實測情境</span>
                   </div>
+                  <p className="text-xs text-slate-500">
+                    請先選擇符合現場的對比方式，接著即可直接上傳儀器照片。
+                  </p>
 
-                  <button
-                    type="button"
-                    onClick={handleAutoLocate}
-                    disabled={isLocating}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-extrabold disabled:opacity-60 transition"
-                  >
-                    <LocateFixed
-                      className={`w-3.5 h-3.5 ${
-                        isLocating ? 'animate-spin' : ''
-                      }`}
-                    />
-                    <span>{isLocating ? '定位中...' : '目前定位自動填寫'}</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {SCENARIO_OPTIONS.map((sc) => (
-                    <button
-                      type="button"
-                      key={sc.id}
-                      onClick={() => handleSelectScenario(sc.id)}
-                      className={`p-2.5 rounded-xl border text-left transition ${
-                        form.scenario === sc.id
-                          ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                      }`}
-                    >
-                      <div className="font-black text-xs">{sc.title}</div>
-                      <div
-                        className={`text-[10px] mt-0.5 ${
-                          form.scenario === sc.id
-                            ? 'text-slate-300'
-                            : 'text-slate-400'
-                        }`}
-                      >
-                        {sc.desc}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div>
-                    <label className="block font-bold text-slate-600 mb-1">
-                      縣市
-                    </label>
-                    <div className="relative flex items-center">
-                      <select
-                        value={form.city}
-                        onChange={(e) =>
-                          setForm({ ...form, city: e.target.value })
-                        }
-                        className="w-full h-[38px] appearance-none border border-slate-300 bg-white rounded-xl pl-3 pr-8 py-1.5 text-xs font-bold text-slate-800"
-                      >
-                        {CITY_OPTIONS.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 pointer-events-none" />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-600 mb-1">
-                      行政區
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.district}
-                      onChange={(e) =>
-                        setForm({ ...form, district: e.target.value })
-                      }
-                      placeholder="例：沙鹿區"
-                      className={inputBaseClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-600 mb-1">
-                      {isAmwayOnly ? '坪數（選填）' : '濾網使用時間（選填）'}
-                    </label>
-                    <input
-                      type="text"
-                      value={form.filterAge}
-                      onChange={(e) =>
-                        setForm({ ...form, filterAge: e.target.value })
-                      }
-                      placeholder={
-                        isAmwayOnly ? '例：約 12 坪' : '例：使用約 6 個月'
-                      }
-                      className={inputBaseClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-600 mb-1">
-                      實測日期
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={form.testDate}
-                      onChange={(e) =>
-                        setForm({ ...form, testDate: e.target.value })
-                      }
-                      className={inputBaseClass}
-                    />
-                  </div>
-                </div>
-
-                {/* 經過時間設定：準確前後時間自動算 vs 直接填寫經過文字 */}
-                <div className="rounded-2xl bg-white border border-slate-200 p-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 font-black text-slate-800">
-                      <Clock className="w-4 h-4 text-emerald-600" />
-                      <span>淨化經過時間（換機實測後顯示）</span>
-                    </div>
-
-                    <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm({ ...form, elapsedMode: 'text' })
-                        }
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
-                          form.elapsedMode === 'text'
-                            ? 'bg-slate-900 text-white'
-                            : 'text-slate-600'
-                        }`}
-                      >
-                        填寫經過文字
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm({ ...form, elapsedMode: 'exact' })
-                        }
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
-                          form.elapsedMode === 'exact'
-                            ? 'bg-slate-900 text-white'
-                            : 'text-slate-600'
-                        }`}
-                      >
-                        準確時間自動計算
-                      </button>
-                    </div>
-                  </div>
-
-                  {form.elapsedMode === 'text' ? (
-                    <div className="space-y-1.5">
-                      <input
-                        type="text"
-                        value={form.elapsedText}
-                        onChange={(e) =>
-                          setForm({ ...form, elapsedText: e.target.value })
-                        }
-                        placeholder="例：經過了 10 分鐘、當天 30 分鐘後、1 週後"
-                        className={inputBaseClass}
-                      />
-                      <div className="flex flex-wrap gap-1.5">
-                        {ELAPSED_TEXT_PRESETS.map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() =>
-                              setForm({ ...form, elapsedText: preset })
-                            }
-                            className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${
-                              form.elapsedText === preset
-                                ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                            }`}
-                          >
-                            {preset}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                            {isAmwayOnly
-                              ? '① 過濾前時間'
-                              : '① 實測前 / 他牌時間'}
-                          </label>
-                          <input
-                            type="datetime-local"
-                            value={form.stages.competitor_or_before.measuredAt}
-                            onChange={(e) =>
-                              updateStageField(
-                                'competitor_or_before',
-                                'measuredAt',
-                                e.target.value
-                              )
-                            }
-                            className={inputBaseClass}
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-emerald-700 mb-1">
-                            ② 逸新過濾後時間
-                          </label>
-                          <input
-                            type="datetime-local"
-                            value={form.stages.amway_after.measuredAt}
-                            onChange={(e) =>
-                              updateStageField(
-                                'amway_after',
-                                'measuredAt',
-                                e.target.value
-                              )
-                            }
-                            className={inputBaseClass}
-                          />
-                        </div>
-                      </div>
-                      <div className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
-                        {calculatedElapsed
-                          ? `⏱ 自動計算時間差：${calculatedElapsed}`
-                          : '💡 填入前後兩階段時間（或上傳含 EXIF 拍攝時間的照片）將自動計算差距'}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {!isAmwayOnly ? (
-                  <div className="space-y-1.5">
-                    <label className="block font-bold text-slate-600">
-                      他牌機型與品牌代稱
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.brandAlias}
-                      onChange={(e) =>
-                        setForm({ ...form, brandAlias: e.target.value })
-                      }
-                      placeholder="例：日系 P 牌（nanoe 除濕清淨款）或點下方快選"
-                      className={inputBaseClass}
-                    />
-                    <div className="flex flex-wrap gap-1.5">
-                      {PURIFIER_PRESETS.map((preset) => (
+                  <div className="grid grid-cols-1 gap-2.5">
+                    {SCENARIO_OPTIONS.map((sc) => {
+                      const active = form.scenario === sc.id;
+                      return (
                         <button
-                          key={preset}
                           type="button"
-                          onClick={() =>
-                            setForm({ ...form, brandAlias: preset })
-                          }
-                          className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${
-                            form.brandAlias === preset
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                          key={sc.id}
+                          onClick={() => handleSelectScenario(sc.id)}
+                          className={`p-4 rounded-2xl border-2 text-left transition ${
+                            active
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-md'
+                              : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'
                           }`}
                         >
-                          {preset}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-black text-sm">{sc.title}</span>
+                            {active && (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black shrink-0">
+                                已選擇
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`text-xs mt-1 ${
+                              active ? 'text-slate-300' : 'text-slate-500'
+                            }`}
+                          >
+                            {sc.desc}
+                          </div>
                         </button>
-                      ))}
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 第二步：直接上傳圖片、調整裁切 position 與放大鏡看全圖 */}
+              {wizardStep === 2 && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
+                      <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>
+                        第二步：上傳實測圖片（可調整裁切位置與放大鏡檢視全圖）
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto">
+                    {[
+                      { id: 'pm25_hcho' as const, label: '1. PM2.5 & 甲醛照' },
+                      { id: 'pm03' as const, label: '2. PM0.3 粒子照' },
+                      { id: 'filter' as const, label: '3. 逸新濾網對比照' }
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setSubmitTab(tab.id)}
+                        className={`flex-1 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-black whitespace-nowrap transition ${
+                          submitTab === tab.id
+                            ? 'bg-slate-900 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {submitTab === 'pm25_hcho' && (
+                    <div className={`grid gap-3 ${gridColsClass}`}>
+                      {visibleRoles.map((role) => {
+                        const cfg = stageConfig[role];
+                        const stageInput = form.stages[role];
+                        return (
+                          <div
+                            key={role}
+                            className={`rounded-2xl border p-3 space-y-2 ${cfg.cardClass}`}
+                          >
+                            <div className={`font-black ${cfg.titleClass}`}>
+                              {cfg.title}
+                            </div>
+                            <ImageUploadSlot
+                              imageUrl={stageInput.pm25Img}
+                              imagePosition={stageInput.pm25ImgPos}
+                              uploadLabel={cfg.uploadLabelPm25}
+                              previewTitle={`${cfg.title} — PM2.5 & 甲醛`}
+                              borderToneClass={cfg.borderTone}
+                              buttonToneClass={cfg.btnTone}
+                              detectedBadge={getPm25DetectedBadge(stageInput)}
+                              isScanningOcr={
+                                ocrScanningKey === `${role}:pm25_hcho`
+                              }
+                              onScanOcr={() =>
+                                void runOcrFill(
+                                  stageInput.pm25Img,
+                                  role,
+                                  'pm25_hcho',
+                                  {
+                                    forceOverwrite: true,
+                                    notifyOnMiss: true
+                                  }
+                                )
+                              }
+                              onUploadFile={(file) =>
+                                handleImageUpload(
+                                  file,
+                                  (url) =>
+                                    updateStageField(role, 'pm25Img', url),
+                                  role,
+                                  'pm25_hcho'
+                                )
+                              }
+                              onZoom={() =>
+                                onZoomImage(
+                                  stageInput.pm25Img,
+                                  `${cfg.title} — PM2.5 & 甲醛`
+                                )
+                              }
+                              onOpenCrop={() =>
+                                setCropTarget({
+                                  imageUrl: stageInput.pm25Img,
+                                  position: stageInput.pm25ImgPos,
+                                  onApply: (pos) =>
+                                    updateStageField(role, 'pm25ImgPos', pos)
+                                })
+                              }
+                              onClear={() =>
+                                updateStageField(role, 'pm25Img', '')
+                              }
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {submitTab === 'pm03' && (
+                    <div className={`grid gap-3 ${gridColsClass}`}>
+                      {visibleRoles.map((role) => {
+                        const cfg = stageConfig[role];
+                        const stageInput = form.stages[role];
+                        return (
+                          <div
+                            key={role}
+                            className={`rounded-2xl border p-3 space-y-2 ${cfg.cardClass}`}
+                          >
+                            <div className={`font-black ${cfg.titleClass}`}>
+                              {cfg.title} PM0.3
+                            </div>
+                            <ImageUploadSlot
+                              imageUrl={stageInput.pm03Img}
+                              imagePosition={stageInput.pm03ImgPos}
+                              uploadLabel={cfg.uploadLabelPm03}
+                              previewTitle={`${cfg.title} — PM0.3`}
+                              borderToneClass={cfg.borderTone}
+                              buttonToneClass={cfg.btnTone}
+                              detectedBadge={getPm03DetectedBadge(stageInput)}
+                              isScanningOcr={ocrScanningKey === `${role}:pm03`}
+                              onScanOcr={() =>
+                                void runOcrFill(
+                                  stageInput.pm03Img,
+                                  role,
+                                  'pm03',
+                                  {
+                                    forceOverwrite: true,
+                                    notifyOnMiss: true
+                                  }
+                                )
+                              }
+                              onUploadFile={(file) =>
+                                handleImageUpload(
+                                  file,
+                                  (url) =>
+                                    updateStageField(role, 'pm03Img', url),
+                                  role,
+                                  'pm03'
+                                )
+                              }
+                              onZoom={() =>
+                                onZoomImage(
+                                  stageInput.pm03Img,
+                                  `${cfg.title} — PM0.3`
+                                )
+                              }
+                              onOpenCrop={() =>
+                                setCropTarget({
+                                  imageUrl: stageInput.pm03Img,
+                                  position: stageInput.pm03ImgPos,
+                                  onApply: (pos) =>
+                                    updateStageField(role, 'pm03ImgPos', pos)
+                                })
+                              }
+                              onClear={() =>
+                                updateStageField(role, 'pm03Img', '')
+                              }
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {submitTab === 'filter' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                        <div className="font-black text-slate-800">
+                          使用前（邊角貼衛生紙遮蔽）
+                        </div>
+                        <ImageUploadSlot
+                          imageUrl={form.filterComparison.beforeImg}
+                          imagePosition={form.filterComparison.beforePosition}
+                          uploadLabel="上傳使用前濾網照"
+                          previewTitle="濾網使用前（衛生紙遮蔽）"
+                          borderToneClass="border-slate-300"
+                          buttonToneClass="bg-slate-800 hover:bg-slate-900"
+                          onUploadFile={(file) =>
+                            handleImageUpload(file, (url) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                filterComparison: {
+                                  ...prev.filterComparison,
+                                  beforeImg: url
+                                }
+                              }))
+                            )
+                          }
+                          onZoom={() =>
+                            onZoomImage(
+                              form.filterComparison.beforeImg,
+                              '濾網使用前（衛生紙遮蔽）'
+                            )
+                          }
+                          onOpenCrop={() =>
+                            setCropTarget({
+                              imageUrl: form.filterComparison.beforeImg,
+                              position: form.filterComparison.beforePosition,
+                              onApply: (pos) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  filterComparison: {
+                                    ...prev.filterComparison,
+                                    beforePosition: pos
+                                  }
+                                }))
+                            })
+                          }
+                          onClear={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              filterComparison: {
+                                ...prev.filterComparison,
+                                beforeImg: ''
+                              }
+                            }))
+                          }
+                        />
+                      </div>
+
+                      <div className="rounded-2xl border border-emerald-300 bg-emerald-50/40 p-3 space-y-2">
+                        <div className="font-black text-emerald-800">
+                          使用後（撕下衛生紙對比）
+                        </div>
+                        <ImageUploadSlot
+                          imageUrl={form.filterComparison.afterImg}
+                          imagePosition={form.filterComparison.afterPosition}
+                          uploadLabel="上傳撕下衛生紙對比照"
+                          previewTitle="濾網使用後（撕下衛生紙對比）"
+                          borderToneClass="border-emerald-300"
+                          buttonToneClass="bg-emerald-600 hover:bg-emerald-700"
+                          onUploadFile={(file) =>
+                            handleImageUpload(file, (url) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                filterComparison: {
+                                  ...prev.filterComparison,
+                                  afterImg: url
+                                }
+                              }))
+                            )
+                          }
+                          onZoom={() =>
+                            onZoomImage(
+                              form.filterComparison.afterImg,
+                              '濾網使用後（撕下衛生紙對比）'
+                            )
+                          }
+                          onOpenCrop={() =>
+                            setCropTarget({
+                              imageUrl: form.filterComparison.afterImg,
+                              position: form.filterComparison.afterPosition,
+                              onApply: (pos) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  filterComparison: {
+                                    ...prev.filterComparison,
+                                    afterPosition: pos
+                                  }
+                                }))
+                            })
+                          }
+                          onClear={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              filterComparison: {
+                                ...prev.filterComparison,
+                                afterImg: ''
+                              }
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 第三步：補齊數值、地點機型與實測資料（備註另開彈窗） */}
+              {wizardStep === 3 && (
+                <div className="space-y-4">
+                  {/* 各階段數值核對與填寫（含迷你對照圖＋放大鏡） */}
+                  <div className="space-y-2.5">
+                    <div className="font-black text-slate-900 text-xs">
+                      實測數值補填與核對（沒測的項目可留空）
+                    </div>
+                    <div className={`grid gap-3 ${gridColsClass}`}>
+                      {visibleRoles.map((role) => {
+                        const cfg = stageConfig[role];
+                        const stageInput = form.stages[role];
+                        const refImg = stageInput.pm03Img || stageInput.pm25Img;
+                        const refPos = stageInput.pm03Img
+                          ? stageInput.pm03ImgPos
+                          : stageInput.pm25ImgPos;
+                        return (
+                          <div
+                            key={role}
+                            className={`rounded-2xl border p-3 space-y-2 ${cfg.cardClass}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`font-black ${cfg.titleClass}`}>
+                                {cfg.title}
+                              </span>
+                              {refImg && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onZoomImage(
+                                      refImg,
+                                      `${cfg.title} — 實拍參考`
+                                    )
+                                  }
+                                  style={{
+                                    backgroundImage: `url("${refImg}")`,
+                                    backgroundPosition: refPos || '50% 50%'
+                                  }}
+                                  aria-label={`放大檢視${cfg.title}參考圖`}
+                                  title="點擊放大對照照片數字"
+                                  className="relative w-12 h-8 rounded-lg bg-cover border border-slate-300 overflow-hidden shrink-0 group"
+                                >
+                                  <span className="absolute inset-0 bg-slate-950/35 group-hover:bg-slate-950/55 flex items-center justify-center text-white">
+                                    <ZoomIn className="w-3.5 h-3.5" />
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2">
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5 truncate">
+                                  PM0.3 (顆)
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={stageInput.pm03}
+                                  placeholder={cfg.pm03Placeholder}
+                                  onChange={(e) =>
+                                    updateStageField(role, 'pm03', e.target.value)
+                                  }
+                                  className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5 truncate">
+                                  PM2.5
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={stageInput.pm25}
+                                  placeholder={cfg.pm25Placeholder}
+                                  onChange={(e) =>
+                                    updateStageField(role, 'pm25', e.target.value)
+                                  }
+                                  className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5 truncate">
+                                  甲醛
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={stageInput.formaldehyde}
+                                  placeholder={cfg.hchoPlaceholder}
+                                  onChange={(e) =>
+                                    updateStageField(
+                                      role,
+                                      'formaldehyde',
+                                      e.target.value
+                                    )
+                                  }
+                                  className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                ) : (
-                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-bold flex items-center justify-between gap-2">
-                    <span>實測機型：安麗逸新 SKY（單機過濾前後實測）</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-black shrink-0">
-                      無他牌對照
-                    </span>
-                  </div>
-                )}
 
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">
-                    現場異味 / 環境狀況備註（選填，將收錄於筆記彈窗）
-                  </label>
-                  <input
-                    type="text"
-                    value={form.odorDescription}
-                    onChange={(e) =>
-                      setForm({ ...form, odorDescription: e.target.value })
-                    }
-                    placeholder={
-                      isAmwayOnly
-                        ? '例：養貓家庭異味淨化、密閉臥室實測'
-                        : '例：出風口有潮濕霉味、新裝潢木作刺鼻味'
-                    }
-                    className={inputBaseClass}
-                  />
-                </div>
+                  {/* 基本資料、機型與時間 */}
+                  <div className="bg-slate-50 rounded-2xl border border-slate-200 p-3.5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-black text-slate-900 text-xs">
+                        實測地點與基本資料
+                      </span>
 
-                <div className="flex flex-wrap items-center gap-4 pt-1">
-                  <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.flags.hasOdor}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          flags: { ...form.flags, hasOdor: e.target.checked }
-                        })
-                      }
-                    />
-                    <span>
-                      {isAmwayOnly
-                        ? '🤢 室內原本有異味/霉味'
-                        : '🤢 出風口有酸味/霉味'}
-                    </span>
-                  </label>
-                  {!isAmwayOnly && (
-                    <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={form.flags.filterIsNew}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            flags: {
-                              ...form.flags,
-                              filterIsNew: e.target.checked
+                      <button
+                        type="button"
+                        onClick={handleAutoLocate}
+                        disabled={isLocating}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-extrabold disabled:opacity-60 transition"
+                      >
+                        <LocateFixed
+                          className={`w-3.5 h-3.5 ${
+                            isLocating ? 'animate-spin' : ''
+                          }`}
+                        />
+                        <span>{isLocating ? '定位中...' : '目前定位自動填寫'}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div>
+                        <label className="block font-bold text-slate-600 mb-1">
+                          縣市
+                        </label>
+                        <div className="relative flex items-center">
+                          <select
+                            value={form.city}
+                            onChange={(e) =>
+                              setForm({ ...form, city: e.target.value })
                             }
-                          })
-                        }
-                      />
-                      <span>🆕 剛換新濾網仍超標</span>
-                    </label>
-                  )}
-                  <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.flags.isPetOrAllergy}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          flags: {
-                            ...form.flags,
-                            isPetOrAllergy: e.target.checked
+                            className="w-full h-[38px] appearance-none border border-slate-300 bg-white rounded-xl pl-3 pr-8 py-1.5 text-xs font-bold text-slate-800"
+                          >
+                            {CITY_OPTIONS.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-600 mb-1">
+                          行政區
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={form.district}
+                          onChange={(e) =>
+                            setForm({ ...form, district: e.target.value })
                           }
-                        })
-                      }
-                    />
-                    <span>🐱 家有毛孩/過敏兒</span>
-                  </label>
-                </div>
-              </div>
+                          placeholder="例：沙鹿區"
+                          className={inputBaseClass}
+                        />
+                      </div>
 
-              {/* 第二步：分頁上傳各階段圖文 */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
-                    <Camera className="w-4 h-4 text-emerald-600" />
-                    <span>
-                      第二步：上傳實拍圖與讀數（支援本機免費 OCR 自動試填，送出前請核對數字）
-                    </span>
-                  </span>
-                </div>
+                      <div>
+                        <label className="block font-bold text-slate-600 mb-1">
+                          {isAmwayOnly ? '坪數（選填）' : '濾網使用時間（選填）'}
+                        </label>
+                        <input
+                          type="text"
+                          value={form.filterAge}
+                          onChange={(e) =>
+                            setForm({ ...form, filterAge: e.target.value })
+                          }
+                          placeholder={
+                            isAmwayOnly ? '例：約 12 坪' : '例：使用約 6 個月'
+                          }
+                          className={inputBaseClass}
+                        />
+                      </div>
 
-                <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto">
-                  {[
-                    { id: 'pm25_hcho' as const, label: '1. PM2.5 & 甲醛實測' },
-                    { id: 'pm03' as const, label: '2. PM0.3 粒子實測' },
-                    { id: 'filter' as const, label: '3. 逸新濾網對比照' }
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setSubmitTab(tab.id)}
-                      className={`flex-1 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-black whitespace-nowrap transition ${
-                        submitTab === tab.id
-                          ? 'bg-slate-900 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
+                      <div>
+                        <label className="block font-bold text-slate-600 mb-1">
+                          實測日期
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={form.testDate}
+                          onChange={(e) =>
+                            setForm({ ...form, testDate: e.target.value })
+                          }
+                          className={inputBaseClass}
+                        />
+                      </div>
+                    </div>
 
-                {submitTab === 'pm25_hcho' && (
-                  <div className={`grid gap-3 ${gridColsClass}`}>
-                    {visibleRoles.map((role) => {
-                      const cfg = stageConfig[role];
-                      const stageInput = form.stages[role];
-                      return (
-                        <div
-                          key={role}
-                          className={`rounded-2xl border p-3 space-y-2.5 ${cfg.cardClass}`}
-                        >
-                          <div className={`font-black ${cfg.titleClass}`}>
-                            {cfg.title}
-                          </div>
-                          <ImageUploadSlot
-                            imageUrl={stageInput.pm25Img}
-                            imagePosition={stageInput.pm25ImgPos}
-                            uploadLabel={cfg.uploadLabelPm25}
-                            previewTitle={`${cfg.title} — PM2.5 & 甲醛`}
-                            borderToneClass={cfg.borderTone}
-                            buttonToneClass={cfg.btnTone}
-                            isScanningOcr={ocrScanningKey === `${role}:pm25_hcho`}
-                            onScanOcr={() =>
-                              void runOcrFill(stageInput.pm25Img, role, 'pm25_hcho', {
-                                forceOverwrite: true,
-                                notifyOnMiss: true
-                              })
+                    {!isAmwayOnly ? (
+                      <div className="space-y-1.5">
+                        <label className="block font-bold text-slate-600">
+                          他牌機型與品牌代稱
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={form.brandAlias}
+                          onChange={(e) =>
+                            setForm({ ...form, brandAlias: e.target.value })
+                          }
+                          placeholder="例：日系 P 牌（nanoe 除濕清淨款）或點下方快選"
+                          className={inputBaseClass}
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {PURIFIER_PRESETS.map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, brandAlias: preset })
+                              }
+                              className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${
+                                form.brandAlias === preset
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-bold flex items-center justify-between gap-2">
+                        <span>實測機型：安麗逸新 SKY（單機過濾前後實測）</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-black shrink-0">
+                          無他牌對照
+                        </span>
+                      </div>
+                    )}
+
+                    {/* 經過時間設定 */}
+                    <div className="rounded-2xl bg-white border border-slate-200 p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 font-black text-slate-800">
+                          <Clock className="w-4 h-4 text-emerald-600" />
+                          <span>淨化經過時間（換機實測後顯示）</span>
+                        </div>
+
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm({ ...form, elapsedMode: 'text' })
                             }
-                            onUploadFile={(file) =>
-                              handleImageUpload(
-                                file,
-                                (url) => updateStageField(role, 'pm25Img', url),
-                                role,
-                                'pm25_hcho'
-                              )
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                              form.elapsedMode === 'text'
+                                ? 'bg-slate-900 text-white'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            填寫經過文字
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm({ ...form, elapsedMode: 'exact' })
                             }
-                            onZoom={() =>
-                              onZoomImage(
-                                stageInput.pm25Img,
-                                `${cfg.title} — PM2.5 & 甲醛`
-                              )
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                              form.elapsedMode === 'exact'
+                                ? 'bg-slate-900 text-white'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            準確時間自動計算
+                          </button>
+                        </div>
+                      </div>
+
+                      {form.elapsedMode === 'text' ? (
+                        <div className="space-y-1.5">
+                          <input
+                            type="text"
+                            value={form.elapsedText}
+                            onChange={(e) =>
+                              setForm({ ...form, elapsedText: e.target.value })
                             }
-                            onOpenCrop={() =>
-                              setCropTarget({
-                                imageUrl: stageInput.pm25Img,
-                                position: stageInput.pm25ImgPos,
-                                onApply: (pos) =>
-                                  updateStageField(role, 'pm25ImgPos', pos)
-                              })
-                            }
-                            onClear={() =>
-                              updateStageField(role, 'pm25Img', '')
-                            }
+                            placeholder="例：經過了 10 分鐘、當天 30 分鐘後、1 週後"
+                            className={inputBaseClass}
                           />
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <label className="text-[10px] font-bold text-slate-600">
-                                PM2.5 (µg/m³)
-                              </label>
-                              <input
-                                type="number"
-                                min="0"
-                                value={stageInput.pm25}
-                                placeholder={cfg.pm25Placeholder}
-                                onChange={(e) =>
-                                  updateStageField(role, 'pm25', e.target.value)
+                          <div className="flex flex-wrap gap-1.5">
+                            {ELAPSED_TEXT_PRESETS.map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() =>
+                                  setForm({ ...form, elapsedText: preset })
                                 }
-                                className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
-                              />
-                            </div>
+                                className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${
+                                  form.elapsedText === preset
+                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                }`}
+                              >
+                                {preset}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-600">
-                                甲醛 (mg/m³)
+                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                {isAmwayOnly
+                                  ? '① 過濾前時間'
+                                  : '① 實測前 / 他牌時間'}
                               </label>
                               <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={stageInput.formaldehyde}
-                                placeholder={cfg.hchoPlaceholder}
+                                type="datetime-local"
+                                value={form.stages.competitor_or_before.measuredAt}
                                 onChange={(e) =>
                                   updateStageField(
-                                    role,
-                                    'formaldehyde',
+                                    'competitor_or_before',
+                                    'measuredAt',
                                     e.target.value
                                   )
                                 }
-                                className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
+                                className={inputBaseClass}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-bold text-emerald-700 mb-1">
+                                ② 逸新過濾後時間
+                              </label>
+                              <input
+                                type="datetime-local"
+                                value={form.stages.amway_after.measuredAt}
+                                onChange={(e) =>
+                                  updateStageField(
+                                    'amway_after',
+                                    'measuredAt',
+                                    e.target.value
+                                  )
+                                }
+                                className={inputBaseClass}
                               />
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {submitTab === 'pm03' && (
-                  <div className={`grid gap-3 ${gridColsClass}`}>
-                    {visibleRoles.map((role) => {
-                      const cfg = stageConfig[role];
-                      const stageInput = form.stages[role];
-                      return (
-                        <div
-                          key={role}
-                          className={`rounded-2xl border p-3 space-y-2.5 ${cfg.cardClass}`}
-                        >
-                          <div className={`font-black ${cfg.titleClass}`}>
-                            {cfg.title} PM0.3
+                          <div className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                            {calculatedElapsed
+                              ? `⏱ 自動計算時間差：${calculatedElapsed}`
+                              : '💡 填入前後兩階段時間（或上傳含 EXIF 拍攝時間的照片）將自動計算差距'}
                           </div>
-                          <ImageUploadSlot
-                            imageUrl={stageInput.pm03Img}
-                            imagePosition={stageInput.pm03ImgPos}
-                            uploadLabel={cfg.uploadLabelPm03}
-                            previewTitle={`${cfg.title} — PM0.3`}
-                            borderToneClass={cfg.borderTone}
-                            buttonToneClass={cfg.btnTone}
-                            heightClass="h-32"
-                            isScanningOcr={ocrScanningKey === `${role}:pm03`}
-                            onScanOcr={() =>
-                              void runOcrFill(stageInput.pm03Img, role, 'pm03', {
-                                forceOverwrite: true,
-                                notifyOnMiss: true
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 備註：另外開彈窗編輯，維持主頁面精簡 */}
+                    <div className="rounded-2xl bg-white border border-slate-200 p-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 font-black text-slate-800">
+                          <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>現場異味與實測備註（選填）</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                          {form.odorDescription.trim() ||
+                            '尚未填寫備註，點擊右側按鈕開啟視窗填寫'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowNoteEditor(true)}
+                        aria-label="開啟備註填寫彈窗"
+                        className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-black shrink-0 transition"
+                      >
+                        {form.odorDescription.trim() ? '編輯備註' : '填寫備註'}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 pt-1">
+                      <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.flags.hasOdor}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              flags: {
+                                ...form.flags,
+                                hasOdor: e.target.checked
+                              }
+                            })
+                          }
+                        />
+                        <span>
+                          {isAmwayOnly
+                            ? '🤢 室內原本有異味/霉味'
+                            : '🤢 出風口有酸味/霉味'}
+                        </span>
+                      </label>
+                      {!isAmwayOnly && (
+                        <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={form.flags.filterIsNew}
+                            onChange={(e) =>
+                              setForm({
+                                ...form,
+                                flags: {
+                                  ...form.flags,
+                                  filterIsNew: e.target.checked
+                                }
                               })
-                            }
-                            onUploadFile={(file) =>
-                              handleImageUpload(
-                                file,
-                                (url) => updateStageField(role, 'pm03Img', url),
-                                role,
-                                'pm03'
-                              )
-                            }
-                            onZoom={() =>
-                              onZoomImage(
-                                stageInput.pm03Img,
-                                `${cfg.title} — PM0.3`
-                              )
-                            }
-                            onOpenCrop={() =>
-                              setCropTarget({
-                                imageUrl: stageInput.pm03Img,
-                                position: stageInput.pm03ImgPos,
-                                onApply: (pos) =>
-                                  updateStageField(role, 'pm03ImgPos', pos)
-                              })
-                            }
-                            onClear={() =>
-                              updateStageField(role, 'pm03Img', '')
                             }
                           />
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-600">
-                              PM0.3 顆粒讀數（顆）
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={stageInput.pm03}
-                              placeholder={cfg.pm03Placeholder}
-                              onChange={(e) =>
-                                updateStageField(role, 'pm03', e.target.value)
+                          <span>🆕 剛換新濾網仍超標</span>
+                        </label>
+                      )}
+                      <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.flags.isPetOrAllergy}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              flags: {
+                                ...form.flags,
+                                isPetOrAllergy: e.target.checked
                               }
-                              className={`w-full h-[36px] border ${cfg.inputBorder} rounded-lg px-2 py-1 font-black ${cfg.inputText} bg-white`}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {submitTab === 'filter' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-                      <div className="font-black text-slate-800">
-                        使用前（邊角貼衛生紙遮蔽）
-                      </div>
-                      <ImageUploadSlot
-                        imageUrl={form.filterComparison.beforeImg}
-                        imagePosition={form.filterComparison.beforePosition}
-                        uploadLabel="上傳使用前濾網照"
-                        previewTitle="濾網使用前（衛生紙遮蔽）"
-                        borderToneClass="border-slate-300"
-                        buttonToneClass="bg-slate-800 hover:bg-slate-900"
-                        heightClass="h-36"
-                        onUploadFile={(file) =>
-                          handleImageUpload(file, (url) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              filterComparison: {
-                                ...prev.filterComparison,
-                                beforeImg: url
-                              }
-                            }))
-                          )
-                        }
-                        onZoom={() =>
-                          onZoomImage(
-                            form.filterComparison.beforeImg,
-                            '濾網使用前（衛生紙遮蔽）'
-                          )
-                        }
-                        onOpenCrop={() =>
-                          setCropTarget({
-                            imageUrl: form.filterComparison.beforeImg,
-                            position: form.filterComparison.beforePosition,
-                            onApply: (pos) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                filterComparison: {
-                                  ...prev.filterComparison,
-                                  beforePosition: pos
-                                }
-                              }))
-                          })
-                        }
-                        onClear={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            filterComparison: {
-                              ...prev.filterComparison,
-                              beforeImg: ''
-                            }
-                          }))
-                        }
-                      />
-                    </div>
-
-                    <div className="rounded-2xl border border-emerald-300 bg-emerald-50/40 p-3 space-y-2">
-                      <div className="font-black text-emerald-800">
-                        使用後（撕下衛生紙對比）
-                      </div>
-                      <ImageUploadSlot
-                        imageUrl={form.filterComparison.afterImg}
-                        imagePosition={form.filterComparison.afterPosition}
-                        uploadLabel="上傳撕下衛生紙對比照"
-                        previewTitle="濾網使用後（撕下衛生紙對比）"
-                        borderToneClass="border-emerald-300"
-                        buttonToneClass="bg-emerald-600 hover:bg-emerald-700"
-                        heightClass="h-36"
-                        onUploadFile={(file) =>
-                          handleImageUpload(file, (url) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              filterComparison: {
-                                ...prev.filterComparison,
-                                afterImg: url
-                              }
-                            }))
-                          )
-                        }
-                        onZoom={() =>
-                          onZoomImage(
-                            form.filterComparison.afterImg,
-                            '濾網使用後（撕下衛生紙對比）'
-                          )
-                        }
-                        onOpenCrop={() =>
-                          setCropTarget({
-                            imageUrl: form.filterComparison.afterImg,
-                            position: form.filterComparison.afterPosition,
-                            onApply: (pos) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                filterComparison: {
-                                  ...prev.filterComparison,
-                                  afterPosition: pos
-                                }
-                              }))
-                          })
-                        }
-                        onClear={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            filterComparison: {
-                              ...prev.filterComparison,
-                              afterImg: ''
-                            }
-                          }))
-                        }
-                      />
+                            })
+                          }
+                        />
+                        <span>🐱 家有毛孩/過敏兒</span>
+                      </label>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             <div className="shrink-0 px-4 py-3 border-t border-slate-100 bg-white flex gap-2">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex-1 min-h-[42px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-xs py-2.5 rounded-xl shadow-sm"
-              >
-                {isSubmitting
-                  ? isEditMode
-                    ? '儲存更新中...'
-                    : '上傳與發布中...'
-                  : isEditMode
-                  ? '儲存修改並更新'
-                  : '立即發布至實測資料庫'}
-              </button>
+              {wizardStep > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWizardStep((prev) => (prev === 3 ? 2 : 1))
+                  }
+                  className="min-h-[42px] px-4 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1 transition"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>上一步</span>
+                </button>
+              )}
+
+              {wizardStep < 3 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWizardStep((prev) => (prev === 1 ? 2 : 3))
+                  }
+                  className="flex-1 min-h-[42px] bg-slate-900 hover:bg-slate-800 text-white font-black text-xs py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition"
+                >
+                  <span>
+                    {wizardStep === 1
+                      ? '下一步：上傳實測圖片'
+                      : '下一步：補齊實測資料'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex-1 min-h-[42px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-xs py-2.5 rounded-xl shadow-sm"
+                >
+                  {isSubmitting
+                    ? isEditMode
+                      ? '儲存更新中...'
+                      : '上傳與發布中...'
+                    : isEditMode
+                    ? '儲存修改並更新'
+                    : '立即發布至實測資料庫'}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[42px] px-5 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-600"
+                className="min-h-[42px] px-4 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-600"
               >
                 取消
               </button>
@@ -1302,6 +1487,18 @@ export function ReportModal({
           </form>
         </div>
       </div>
+
+      {showNoteEditor && (
+        <NoteEditorModal
+          initialValue={form.odorDescription}
+          isAmwayOnly={isAmwayOnly}
+          onSave={(nextNote) => {
+            setForm((prev) => ({ ...prev, odorDescription: nextNote }));
+            setShowNoteEditor(false);
+          }}
+          onClose={() => setShowNoteEditor(false)}
+        />
+      )}
 
       {cropTarget && (
         <ImageCropModal
