@@ -2,6 +2,7 @@ import { AIR_QUALITY_THRESHOLDS } from '../constants/airQuality';
 import type { CaseReporter, PartnerProfile } from '../types/auth';
 import type {
   AirPurifierCase,
+  AmwayModel,
   CaseLocation,
   CaseSummary,
   ElapsedTimeInfo,
@@ -208,9 +209,11 @@ export const buildCaseFromForm = (
   existingId?: string
 ): AirPurifierCase => {
   const district = form.district.trim() || '市區';
+  const amwayLabel =
+    form.amwayModel === 'MINI' ? '安麗逸新 MINI' : '安麗逸新 SKY';
   const brandAlias =
     form.scenario === 'amway_only'
-      ? '安麗逸新 SKY（單機前後實測）'
+      ? `${amwayLabel}（單機前後實測）`
       : form.brandAlias.trim() || '市售清淨機實測';
   const filterAge = form.filterAge.trim();
   const caseId = existingId || `case-${Date.now()}`;
@@ -278,12 +281,12 @@ export const buildCaseFromForm = (
       form.scenario === 'amway_only'
         ? '過濾後'
         : form.scenario === 'three_stage'
-        ? '③ 安麗逸新過濾後'
-        : '② 安麗逸新過濾後',
+        ? `③ ${amwayLabel}過濾後`
+        : `② ${amwayLabel}過濾後`,
     caption:
       s2Pm03 !== null
-        ? `同環境換測逸新出風口（${s2Pm03.toLocaleString()} 顆達標）`
-        : '同環境換測逸新出風口實測',
+        ? `同環境換測${amwayLabel}出風口（${s2Pm03.toLocaleString()} 顆達標）`
+        : `同環境換測${amwayLabel}出風口實測`,
     measuredAt: s2.measuredAt || undefined,
     metrics: {
       pm03: s2Pm03,
@@ -298,7 +301,7 @@ export const buildCaseFromForm = (
     }
   });
 
-  const tags: string[] = [];
+  const tags: string[] = [`#逸新${form.amwayModel}`];
   if (form.scenario === 'three_stage') tags.push('#三階段完整實測');
   if (form.scenario === 'amway_only') tags.push('#逸新單機前後對比');
   if (form.flags.hasOdor) {
@@ -398,8 +401,16 @@ export const caseToFormState = (item: AirPurifierCase): ReportFormState => {
     findStageByRole(item.stages, 'amway_after') ??
     item.stages[item.stages.length - 1];
 
+  const inferredAmwayModel: AmwayModel =
+    item.brandAlias.includes('MINI') ||
+    item.tags.includes('#逸新MINI') ||
+    Boolean(s2?.badge.includes('MINI'))
+      ? 'MINI'
+      : 'SKY';
+
   return {
     scenario: item.scenario,
+    amwayModel: inferredAmwayModel,
     city: item.location.city,
     district: item.location.district,
     brandAlias: item.brandAlias,

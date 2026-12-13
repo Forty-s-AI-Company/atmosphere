@@ -160,6 +160,16 @@ export function CaseCard({
     : summary.cardBeforePos;
 
   const isAmwayOnly = item.scenario === 'amway_only';
+  const amwayModelTag =
+    item.brandAlias.includes('MINI') ||
+    item.tags.includes('#逸新MINI') ||
+    item.stages.some((s) => s.badge.includes('MINI'))
+      ? '安麗逸新 MINI'
+      : item.brandAlias.includes('SKY') ||
+          item.tags.includes('#逸新SKY') ||
+          item.stages.some((s) => s.badge.includes('SKY'))
+        ? '安麗逸新 SKY'
+        : '安麗逸新';
   const isPmDanger =
     summary.beforePm03 !== null &&
     summary.beforePm03 >= AIR_QUALITY_THRESHOLDS.pm03SafeMax;
@@ -329,7 +339,9 @@ export function CaseCard({
                 isSwapped ? 'bg-emerald-600' : 'bg-red-600'
               }`}
             >
-              {isSwapped ? '✓ 換測安麗逸新後實拍' : beforeBadgeLabel}
+              {isSwapped
+                ? `✓ 換測${amwayModelTag}${amwayModelTag === '安麗逸新' ? '後實拍' : ' 後實拍'}`
+                : beforeBadgeLabel}
             </span>
 
             {activeCardImg && (

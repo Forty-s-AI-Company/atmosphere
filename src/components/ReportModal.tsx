@@ -81,6 +81,7 @@ const createEmptyStageInput = (): StageFormInput => ({
 
 const createInitialFormState = (): ReportFormState => ({
   scenario: 'competitor_vs_amway',
+  amwayModel: 'SKY',
   city: '台中市',
   district: '',
   brandAlias: '',
@@ -484,7 +485,7 @@ export function ReportModal({
         return {
           ...prev,
           scenario,
-          brandAlias: '安麗逸新 SKY（單機前後實測）',
+          brandAlias: `安麗逸新 ${prev.amwayModel}（單機前後實測）`,
           filterAge: crossedAmwayBoundary ? '' : prev.filterAge,
           flags: { ...prev.flags, filterIsNew: false }
         };
@@ -492,10 +493,9 @@ export function ReportModal({
       return {
         ...prev,
         scenario,
-        brandAlias:
-          prev.brandAlias === '安麗逸新 SKY（單機前後實測）'
-            ? ''
-            : prev.brandAlias,
+        brandAlias: /^安麗逸新 (SKY|MINI)（單機前後實測）$/.test(prev.brandAlias)
+          ? ''
+          : prev.brandAlias,
         filterAge: crossedAmwayBoundary ? '' : prev.filterAge
       };
     });
@@ -564,8 +564,8 @@ export function ReportModal({
     amway_after: {
       title:
         form.scenario === 'three_stage'
-          ? '③ 安麗逸新過濾後'
-          : '② 安麗逸新過濾後',
+          ? `③ 安麗逸新 ${form.amwayModel} 過濾後`
+          : `② 安麗逸新 ${form.amwayModel} 過濾後`,
       cardClass: 'border-emerald-300 bg-emerald-50/40',
       titleClass: 'text-emerald-700',
       borderTone: 'border-emerald-300',
@@ -1254,12 +1254,53 @@ export function ReportModal({
                       </div>
                     ) : (
                       <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-bold flex items-center justify-between gap-2">
-                        <span>實測機型：安麗逸新 SKY（單機過濾前後實測）</span>
+                        <span>
+                          實測機型：安麗逸新 {form.amwayModel}（單機過濾前後實測）
+                        </span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-black shrink-0">
                           無他牌對照
                         </span>
                       </div>
                     )}
+
+                    {/* 安麗逸新機型選擇（SKY / MINI） */}
+                    <div className="rounded-2xl bg-white border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-black text-slate-800">
+                          安麗逸新實測機型
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {isAmwayOnly
+                            ? '將顯示為案例主要機型名稱'
+                            : '標記本次對照測試使用的逸新機型'}
+                        </div>
+                      </div>
+                      <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                        {(['SKY', 'MINI'] as const).map((model) => (
+                          <button
+                            key={model}
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                amwayModel: model,
+                                brandAlias:
+                                  prev.scenario === 'amway_only'
+                                    ? `安麗逸新 ${model}（單機前後實測）`
+                                    : prev.brandAlias
+                              }))
+                            }
+                            className={`px-3 py-1.5 rounded-lg text-xs font-black transition ${
+                              form.amwayModel === model
+                                ? 'bg-emerald-600 text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            逸新 {model}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
                     {/* 經過時間設定 */}
                     <div className="rounded-2xl bg-white border border-slate-200 p-3 space-y-2.5">
@@ -1353,7 +1394,7 @@ export function ReportModal({
                             </div>
                             <div>
                               <label className="block text-[11px] font-bold text-emerald-700 mb-1">
-                                ② 逸新過濾後時間
+                                ② 逸新 {form.amwayModel} 過濾後時間
                               </label>
                               <input
                                 type="datetime-local"

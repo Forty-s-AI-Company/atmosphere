@@ -27,6 +27,9 @@ export type FilterPillId = 'all' | 'pm_high' | 'odor' | 'new_filter' | 'taichung
 /** 經過時間記錄模式 */
 export type ElapsedTimeMode = 'exact' | 'text';
 
+/** 安麗逸新實測機型 */
+export type AmwayModel = 'SKY' | 'MINI';
+
 export interface ElapsedTimeInfo {
   mode: ElapsedTimeMode;
   startAt?: string; // YYYY-MM-DDTHH:mm
@@ -125,6 +128,7 @@ export interface StageFormInput {
 /** 填報表單狀態（依階段結構化，避免 s0/s1/s2 平面重複欄位） */
 export interface ReportFormState {
   scenario: TestScenario;
+  amwayModel: AmwayModel;
   city: string;
   district: string;
   brandAlias: string;
