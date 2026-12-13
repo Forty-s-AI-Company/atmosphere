@@ -1,9 +1,22 @@
 import { Camera, Filter, Layers, MapPin, Wind, X, ZoomIn } from 'lucide-react';
-import type { AirPurifierCase, EvidenceTab, StageStatus } from '../types/case';
+import type {
+  AirPurifierCase,
+  EvidenceTab,
+  StageStatus,
+  TestScenario,
+  TestStage
+} from '../types/case';
 import {
   formatLocation,
   getLightboxTabAvailability
 } from '../utils/caseHelpers';
+
+const resolveStageBadge = (scenario: TestScenario, stage: TestStage): string => {
+  if (scenario === 'amway_only') {
+    return stage.role === 'amway_after' ? '過濾後' : '過濾前';
+  }
+  return stage.badge;
+};
 
 interface ComparisonLightboxProps {
   lightboxCase: AirPurifierCase;
@@ -20,10 +33,8 @@ interface StageImageBannerProps {
   imageUrl: string | null;
   imagePosition?: string;
   badge: string;
-  caption: string;
   status: StageStatus;
   className?: string;
-  compactCaption?: boolean;
   onZoomImage: (imageUrl: string, title: string) => void;
 }
 
@@ -31,10 +42,8 @@ function StageImageBanner({
   imageUrl,
   imagePosition = '50% 50%',
   badge,
-  caption,
   status,
   className = '',
-  compactCaption = false,
   onZoomImage
 }: StageImageBannerProps) {
   const badgeColor =
@@ -62,9 +71,9 @@ function StageImageBanner({
           <span>未拍攝儀器照片</span>
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+      <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />
       <span
-        className={`absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[11px] font-black text-white shadow ${badgeColor}`}
+        className={`absolute top-2 left-2 max-w-[calc(100%-3rem)] truncate px-2.5 py-0.5 rounded-full text-[11px] font-black text-white shadow ${badgeColor}`}
       >
         {badge}
       </span>
@@ -73,7 +82,7 @@ function StageImageBanner({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onZoomImage(imageUrl, `${badge} — ${caption}`);
+            onZoomImage(imageUrl, badge);
           }}
           aria-label="放大看全圖"
           title="放大看全圖"
@@ -82,15 +91,6 @@ function StageImageBanner({
           <ZoomIn className="w-3.5 h-3.5" />
         </button>
       )}
-      <div
-        className={`absolute bottom-2 left-2 right-2 text-white font-black tracking-wide ${
-          compactCaption
-            ? 'text-[11px] leading-tight line-clamp-2'
-            : 'text-xs sm:text-sm line-clamp-2'
-        }`}
-      >
-        {caption}
-      </div>
     </div>
   );
 }
@@ -126,7 +126,7 @@ function StageMetricBox({
   if (centered) {
     return (
       <div
-        className={`relative rounded-xl border flex flex-col items-center justify-center ${
+        className={`rounded-xl border flex flex-col items-center justify-center ${
           compact ? 'px-3 py-2 h-full' : 'px-4 py-3.5'
         } ${toneClass}`}
       >
@@ -135,24 +135,26 @@ function StageMetricBox({
             {label}
           </div>
         )}
-        <span
-          className={`font-black tracking-tight leading-none ${
-            compact ? 'text-2xl' : 'text-3xl sm:text-4xl'
-          }`}
-        >
-          {valueText}
-        </span>
-        <span className="absolute bottom-1.5 right-2.5 text-[11px] font-extrabold opacity-85">
-          {unit}
-        </span>
+        <div className="flex items-baseline justify-center gap-1">
+          <span
+            className={`font-black tracking-tight leading-none ${
+              compact ? 'text-2xl' : 'text-3xl sm:text-4xl'
+            }`}
+          >
+            {valueText}
+          </span>
+          <span className="text-[11px] sm:text-xs font-extrabold opacity-85">
+            {unit}
+          </span>
+        </div>
       </div>
     );
   }
 
   return (
     <div
-      className={`relative rounded-xl border flex flex-col justify-center ${
-        compact ? 'px-2.5 py-1.5 pb-4 min-h-0' : 'p-3 pb-6'
+      className={`rounded-xl border flex flex-col justify-center ${
+        compact ? 'px-2.5 py-2 min-h-0' : 'p-3'
       } ${toneClass}`}
     >
       <div
@@ -163,21 +165,25 @@ function StageMetricBox({
         {label}
       </div>
       <div
-        className={`font-black tracking-tight leading-none ${
-          compact ? 'mt-0.5 text-lg sm:text-xl' : 'mt-1 text-2xl sm:text-3xl'
+        className={`flex flex-wrap items-baseline gap-1 ${
+          compact ? 'mt-0.5' : 'mt-1'
         }`}
       >
-        {valueText}
+        <span
+          className={`font-black tracking-tight leading-none ${
+            compact ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'
+          }`}
+        >
+          {valueText}
+        </span>
+        <span
+          className={`font-extrabold opacity-80 ${
+            compact ? 'text-[10px]' : 'text-[11px]'
+          }`}
+        >
+          {unit}
+        </span>
       </div>
-      <span
-        className={`absolute font-extrabold opacity-80 ${
-          compact
-            ? 'bottom-1 right-2 text-[10px]'
-            : 'bottom-2 right-2.5 text-[11px]'
-        }`}
-      >
-        {unit}
-      </span>
     </div>
   );
 }
@@ -338,6 +344,14 @@ export function ComparisonLightbox({
                     ? 'border-red-300'
                     : 'border-slate-200';
 
+                const stageBadge = resolveStageBadge(
+                  lightboxCase.scenario,
+                  stage
+                );
+                const isIndoorStage =
+                  stage.status === 'baseline' ||
+                  (lightboxCase.scenario === 'amway_only' &&
+                    stage.role !== 'amway_after');
                 const pm25Value =
                   stage.metrics.pm25 !== null
                     ? String(stage.metrics.pm25)
@@ -356,21 +370,15 @@ export function ComparisonLightbox({
                       <StageImageBanner
                         imageUrl={stage.evidenceImages.pm25AndHcho}
                         imagePosition={stage.evidenceImages.pm25AndHchoPosition}
-                        badge={stage.badge}
-                        caption={stage.caption}
+                        badge={stageBadge}
                         status={stage.status}
                         className="w-[45%] h-full shrink-0"
-                        compactCaption
                         onZoomImage={onZoomImage}
                       />
 
                       <div className="flex-1 min-w-0 min-h-0 p-2 bg-white grid grid-rows-2 gap-1.5">
                         <StageMetricBox
-                          label={
-                            stage.status === 'baseline'
-                              ? '室內 PM2.5'
-                              : '出風口 PM2.5'
-                          }
+                          label={isIndoorStage ? '室內 PM2.5' : '出風口 PM2.5'}
                           valueText={pm25Value}
                           unit="µg/m³"
                           status={stage.status}
@@ -378,11 +386,7 @@ export function ComparisonLightbox({
                           compact
                         />
                         <StageMetricBox
-                          label={
-                            stage.status === 'baseline'
-                              ? '室內甲醛'
-                              : '出風口甲醛'
-                          }
+                          label={isIndoorStage ? '室內甲醛' : '出風口甲醛'}
                           valueText={hchoValue}
                           unit="mg/m³"
                           status={stage.status}
@@ -402,11 +406,9 @@ export function ComparisonLightbox({
                     <StageImageBanner
                       imageUrl={stage.evidenceImages.pm25AndHcho}
                       imagePosition={stage.evidenceImages.pm25AndHchoPosition}
-                      badge={stage.badge}
-                      caption={stage.caption}
+                      badge={stageBadge}
                       status={stage.status}
                       className="flex-1 min-h-0 w-full"
-                      compactCaption={isCompactDevice}
                       onZoomImage={onZoomImage}
                     />
 
@@ -416,11 +418,7 @@ export function ComparisonLightbox({
                       }`}
                     >
                       <StageMetricBox
-                        label={
-                          stage.status === 'baseline'
-                            ? '室內 PM2.5'
-                            : '出風口 PM2.5'
-                        }
+                        label={isIndoorStage ? '室內 PM2.5' : '出風口 PM2.5'}
                         valueText={pm25Value}
                         unit="µg/m³"
                         status={stage.status}
@@ -428,11 +426,7 @@ export function ComparisonLightbox({
                         compact={isCompactDevice}
                       />
                       <StageMetricBox
-                        label={
-                          stage.status === 'baseline'
-                            ? '室內甲醛'
-                            : '出風口甲醛'
-                        }
+                        label={isIndoorStage ? '室內甲醛' : '出風口甲醛'}
                         valueText={hchoValue}
                         unit="mg/m³"
                         status={stage.status}
@@ -460,6 +454,10 @@ export function ComparisonLightbox({
                     ? 'border-red-300'
                     : 'border-slate-200';
 
+                const stageBadge = resolveStageBadge(
+                  lightboxCase.scenario,
+                  stage
+                );
                 const pm03Value =
                   stage.metrics.pm03 !== null
                     ? stage.metrics.pm03.toLocaleString()
@@ -474,11 +472,9 @@ export function ComparisonLightbox({
                       <StageImageBanner
                         imageUrl={stage.evidenceImages.pm03}
                         imagePosition={stage.evidenceImages.pm03Position}
-                        badge={stage.badge}
-                        caption={stage.caption}
+                        badge={stageBadge}
                         status={stage.status}
                         className="w-[48%] h-full shrink-0"
-                        compactCaption
                         onZoomImage={onZoomImage}
                       />
 
@@ -505,11 +501,9 @@ export function ComparisonLightbox({
                     <StageImageBanner
                       imageUrl={stage.evidenceImages.pm03}
                       imagePosition={stage.evidenceImages.pm03Position}
-                      badge={stage.badge}
-                      caption={stage.caption}
+                      badge={stageBadge}
                       status={stage.status}
                       className="flex-1 min-h-0 w-full"
-                      compactCaption={isCompactDevice}
                       onZoomImage={onZoomImage}
                     />
 

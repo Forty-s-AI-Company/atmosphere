@@ -248,7 +248,7 @@ export const buildCaseFromForm = (
       form.scenario === 'three_stage'
         ? '② 他牌空清過濾後'
         : form.scenario === 'amway_only'
-        ? '① 逸新過濾前（室內空氣）'
+        ? '過濾前'
         : '① 他牌空清出風口',
     caption:
       form.scenario === 'amway_only'
@@ -275,7 +275,9 @@ export const buildCaseFromForm = (
     role: 'amway_after',
     status: 'safe',
     badge:
-      form.scenario === 'three_stage'
+      form.scenario === 'amway_only'
+        ? '過濾後'
+        : form.scenario === 'three_stage'
         ? '③ 安麗逸新過濾後'
         : '② 安麗逸新過濾後',
     caption:
