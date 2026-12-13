@@ -159,14 +159,76 @@ export function CaseCard({
     ? summary.cardAfterPos
     : summary.cardBeforePos;
 
+  const isAmwayOnly = item.scenario === 'amway_only';
   const isPmDanger =
     summary.beforePm03 !== null &&
     summary.beforePm03 >= AIR_QUALITY_THRESHOLDS.pm03SafeMax;
+  const isPm25Danger =
+    summary.beforePm25 !== null &&
+    summary.beforePm25 >= AIR_QUALITY_THRESHOLDS.pm25SafeMax;
   const isFormDanger =
     summary.beforeFormaldehyde !== null &&
     summary.beforeFormaldehyde >= AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax;
 
-  const isAmwayOnly = item.scenario === 'amway_only';
+  const hasPm03 =
+    summary.beforePm03 !== null || summary.afterPm03 !== null;
+  const hasPm25 =
+    summary.beforePm25 !== null || summary.afterPm25 !== null;
+  const hasFormaldehyde =
+    summary.beforeFormaldehyde !== null || summary.afterFormaldehyde !== null;
+
+  const visibleTiles: Array<{
+    key: string;
+    label: string;
+    unit: string;
+    standardText: string;
+    beforeValue: number | null;
+    afterValue: number | null;
+    isDangerBefore: boolean;
+    dangerTone: 'red' | 'orange';
+    formatValue: (val: number) => string;
+  }> = [];
+
+  if (hasPm03 || (!hasPm25 && !hasFormaldehyde)) {
+    visibleTiles.push({
+      key: 'pm03',
+      label: isAmwayOnly ? '室內/出風 PM0.3' : '出風口 PM0.3',
+      unit: '顆',
+      standardText: `安全標準 < ${AIR_QUALITY_THRESHOLDS.pm03SafeMax}`,
+      beforeValue: summary.beforePm03,
+      afterValue: summary.afterPm03,
+      isDangerBefore: isPmDanger,
+      dangerTone: 'red',
+      formatValue: (val) => val.toLocaleString()
+    });
+  }
+
+  if (hasFormaldehyde || (!hasPm25 && !hasPm03)) {
+    visibleTiles.push({
+      key: 'formaldehyde',
+      label: isAmwayOnly ? '室內/出風甲醛' : '出風口甲醛',
+      unit: 'mg/m³',
+      standardText: `安全標準 < ${AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax}`,
+      beforeValue: summary.beforeFormaldehyde,
+      afterValue: summary.afterFormaldehyde,
+      isDangerBefore: isFormDanger,
+      dangerTone: 'orange',
+      formatValue: (val) => val.toFixed(2)
+    });
+  } else if (hasPm25) {
+    visibleTiles.push({
+      key: 'pm25',
+      label: isAmwayOnly ? '室內/出風 PM2.5' : '出風口 PM2.5',
+      unit: 'µg/m³',
+      standardText: `安全標準 < ${AIR_QUALITY_THRESHOLDS.pm25SafeMax}`,
+      beforeValue: summary.beforePm25,
+      afterValue: summary.afterPm25,
+      isDangerBefore: isPm25Danger,
+      dangerTone: 'orange',
+      formatValue: (val) => val.toLocaleString()
+    });
+  }
+
   const beforeBadgeLabel = isAmwayOnly
     ? '⚠ 過濾前室內空氣實測'
     : '⚠ 實測前 / 他牌出風口實拍';
@@ -327,30 +389,25 @@ export function CaseCard({
               </span>
             </div>
 
-            <div className="mt-2.5 lg:mt-4 grid grid-cols-2 gap-2 lg:gap-3">
-              <MetricTile
-                label={isAmwayOnly ? '室內/出風 PM0.3' : '出風口 PM0.3'}
-                unit="顆"
-                standardText={`安全標準 < ${AIR_QUALITY_THRESHOLDS.pm03SafeMax}`}
-                beforeValue={summary.beforePm03}
-                afterValue={summary.afterPm03}
-                isSwapped={isSwapped}
-                isDangerBefore={isPmDanger}
-                dangerTone="red"
-                formatValue={(val) => val.toLocaleString()}
-              />
-
-              <MetricTile
-                label={isAmwayOnly ? '室內/出風甲醛' : '出風口甲醛'}
-                unit="mg/m³"
-                standardText={`安全標準 < ${AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax}`}
-                beforeValue={summary.beforeFormaldehyde}
-                afterValue={summary.afterFormaldehyde}
-                isSwapped={isSwapped}
-                isDangerBefore={isFormDanger}
-                dangerTone="orange"
-                formatValue={(val) => val.toFixed(2)}
-              />
+            <div
+              className={`mt-2.5 lg:mt-4 grid gap-2 lg:gap-3 ${
+                visibleTiles.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+              }`}
+            >
+              {visibleTiles.map((tile) => (
+                <MetricTile
+                  key={tile.key}
+                  label={tile.label}
+                  unit={tile.unit}
+                  standardText={tile.standardText}
+                  beforeValue={tile.beforeValue}
+                  afterValue={tile.afterValue}
+                  isSwapped={isSwapped}
+                  isDangerBefore={tile.isDangerBefore}
+                  dangerTone={tile.dangerTone}
+                  formatValue={tile.formatValue}
+                />
+              ))}
             </div>
           </div>
 

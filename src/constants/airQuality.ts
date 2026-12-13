@@ -6,6 +6,8 @@ export const AIR_QUALITY_THRESHOLDS = {
   pm03SafeMax: 100,
   /** PM0.3 重災區分類門檻（顆/L） */
   pm03HighAlert: 10000,
+  /** PM2.5 良好參考上限（µg/m³） */
+  pm25SafeMax: 35,
   /** 甲醛安全濃度上限（mg/m³） */
   formaldehydeSafeMax: 0.08
 } as const;

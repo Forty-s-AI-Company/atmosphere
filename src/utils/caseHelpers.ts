@@ -134,6 +134,8 @@ export const deriveCaseSummary = (item: AirPurifierCase): CaseSummary => {
     fullLocation: formatLocation(item.location),
     beforePm03: beforeStage?.metrics.pm03 ?? null,
     afterPm03: afterStage?.metrics.pm03 ?? null,
+    beforePm25: beforeStage?.metrics.pm25 ?? null,
+    afterPm25: afterStage?.metrics.pm25 ?? null,
     beforeFormaldehyde: beforeStage?.metrics.formaldehyde ?? null,
     afterFormaldehyde: afterStage?.metrics.formaldehyde ?? null,
     cardBeforeImg:

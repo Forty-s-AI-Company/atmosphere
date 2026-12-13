@@ -100,6 +100,8 @@ export interface CaseSummary {
   fullLocation: string;
   beforePm03: number | null;
   afterPm03: number | null;
+  beforePm25: number | null;
+  afterPm25: number | null;
   beforeFormaldehyde: number | null;
   afterFormaldehyde: number | null;
   cardBeforeImg: string;

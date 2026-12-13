@@ -990,19 +990,17 @@ export function ReportModal({
               {/* 第三步：補齊數值、地點機型與實測資料（備註另開彈窗） */}
               {wizardStep === 3 && (
                 <div className="space-y-4">
-                  {/* 各階段數值核對與填寫（含迷你對照圖＋放大鏡） */}
+                  {/* 各階段數值核對與填寫（同時顯示 PM0.3 與 PM2.5/甲醛 參考縮圖，沒測可留空） */}
                   <div className="space-y-2.5">
-                    <div className="font-black text-slate-900 text-xs">
-                      實測數值補填與核對（沒測的項目可留空）
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-black text-slate-900 text-xs">
+                        實測數值補填與核對（只測 PM0.3 時，其餘可留空不填）
+                      </span>
                     </div>
                     <div className={`grid gap-3 ${gridColsClass}`}>
                       {visibleRoles.map((role) => {
                         const cfg = stageConfig[role];
                         const stageInput = form.stages[role];
-                        const refImg = stageInput.pm03Img || stageInput.pm25Img;
-                        const refPos = stageInput.pm03Img
-                          ? stageInput.pm03ImgPos
-                          : stageInput.pm25ImgPos;
                         return (
                           <div
                             key={role}
@@ -1012,28 +1010,60 @@ export function ReportModal({
                               <span className={`font-black ${cfg.titleClass}`}>
                                 {cfg.title}
                               </span>
-                              {refImg && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onZoomImage(
-                                      refImg,
-                                      `${cfg.title} — 實拍參考`
-                                    )
-                                  }
-                                  style={{
-                                    backgroundImage: `url("${refImg}")`,
-                                    backgroundPosition: refPos || '50% 50%'
-                                  }}
-                                  aria-label={`放大檢視${cfg.title}參考圖`}
-                                  title="點擊放大對照照片數字"
-                                  className="relative w-12 h-8 rounded-lg bg-cover border border-slate-300 overflow-hidden shrink-0 group"
-                                >
-                                  <span className="absolute inset-0 bg-slate-950/35 group-hover:bg-slate-950/55 flex items-center justify-center text-white">
-                                    <ZoomIn className="w-3.5 h-3.5" />
-                                  </span>
-                                </button>
-                              )}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {stageInput.pm03Img && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onZoomImage(
+                                        stageInput.pm03Img,
+                                        `${cfg.title} — PM0.3 實拍參考`
+                                      )
+                                    }
+                                    style={{
+                                      backgroundImage: `url("${stageInput.pm03Img}")`,
+                                      backgroundPosition:
+                                        stageInput.pm03ImgPos || '50% 50%'
+                                    }}
+                                    aria-label={`放大檢視${cfg.title}PM0.3參考圖`}
+                                    title="點擊放大檢視 PM0.3 照片"
+                                    className="relative w-12 h-8 rounded-lg bg-cover border border-slate-300 overflow-hidden shrink-0 group"
+                                  >
+                                    <span className="absolute inset-0 bg-slate-950/35 group-hover:bg-slate-950/55 flex items-center justify-center text-white">
+                                      <ZoomIn className="w-3.5 h-3.5" />
+                                    </span>
+                                    <span className="absolute bottom-0 right-0 px-1 bg-slate-950/80 text-[8px] font-black text-sky-300 leading-tight">
+                                      0.3
+                                    </span>
+                                  </button>
+                                )}
+                                {stageInput.pm25Img && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onZoomImage(
+                                        stageInput.pm25Img,
+                                        `${cfg.title} — PM2.5 & 甲醛實拍參考`
+                                      )
+                                    }
+                                    style={{
+                                      backgroundImage: `url("${stageInput.pm25Img}")`,
+                                      backgroundPosition:
+                                        stageInput.pm25ImgPos || '50% 50%'
+                                    }}
+                                    aria-label={`放大檢視${cfg.title}PM2.5參考圖`}
+                                    title="點擊放大檢視 PM2.5 & 甲醛照片"
+                                    className="relative w-12 h-8 rounded-lg bg-cover border border-slate-300 overflow-hidden shrink-0 group"
+                                  >
+                                    <span className="absolute inset-0 bg-slate-950/35 group-hover:bg-slate-950/55 flex items-center justify-center text-white">
+                                      <ZoomIn className="w-3.5 h-3.5" />
+                                    </span>
+                                    <span className="absolute bottom-0 right-0 px-1 bg-slate-950/80 text-[8px] font-black text-emerald-300 leading-tight">
+                                      2.5
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
                             </div>
 
                             <div className="grid grid-cols-3 gap-2">
@@ -1054,7 +1084,7 @@ export function ReportModal({
                               </div>
                               <div>
                                 <label className="block text-[10px] font-bold text-slate-600 mb-0.5 truncate">
-                                  PM2.5
+                                  PM2.5 (可留空)
                                 </label>
                                 <input
                                   type="number"
@@ -1069,7 +1099,7 @@ export function ReportModal({
                               </div>
                               <div>
                                 <label className="block text-[10px] font-bold text-slate-600 mb-0.5 truncate">
-                                  甲醛
+                                  甲醛 (可留空)
                                 </label>
                                 <input
                                   type="number"
