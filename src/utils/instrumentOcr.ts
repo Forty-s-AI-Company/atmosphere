@@ -94,7 +94,8 @@ const buildPreprocessedCanvas = (
   mode: 'smoothInvertedLum' | 'smoothInvertedMaxChannel' | 'darkOnLight'
 ): HTMLCanvasElement => {
   const longestSide = Math.max(img.width, img.height, 1);
-  const scale = Math.min(2.5, Math.max(1, 1400 / longestSide));
+  // 同時將手機高畫質原圖（4032px）收斂至 2200px 加速運算，並將較小或裁切圖放大至足夠字高
+  const scale = Math.min(4, Math.max(0.55, 2200 / longestSide));
   const width = Math.max(1, Math.round(img.width * scale));
   const height = Math.max(1, Math.round(img.height * scale));
 
@@ -113,9 +114,9 @@ const buildPreprocessedCanvas = (
   for (let i = 0; i < d.length; i += 4) {
     let v: number;
     if (mode === 'smoothInvertedLum') {
-      // 亮度反相：藍底白字粒子計數器（藍底亮度低、白字亮度高）能清楚分離
+      // 緊縮亮度反相視窗（135~215）：洗白藍底格背景，讓白字 4920/1540 清晰浮現
       const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      const norm = Math.max(0, Math.min(1, (220 - lum) / 115));
+      const norm = Math.max(0, Math.min(1, (215 - lum) / 80));
       v = Math.round(norm * 255);
     } else if (mode === 'smoothInvertedMaxChannel') {
       // 最大通道反相：黑底螢幕上的純綠／純紅／橘色發光數字也能清楚顯示
@@ -346,7 +347,7 @@ export const parsePm03FromOcrWords = (
     const rowPeers = sortedByY.filter(
       (other) =>
         other !== first &&
-        Math.abs(other.y0 - first.y0) <= Math.max(first.height, other.height) * 1.5
+        Math.abs(other.y0 - first.y0) <= Math.max(first.height, other.height) * 1.8
     );
     if (rowPeers.length > 0) {
       const rowAll = [first, ...rowPeers].sort((a, b) => a.x0 - b.x0);
