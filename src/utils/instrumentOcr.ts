@@ -213,26 +213,56 @@ export const parsePm25AndHchoFromOcrWords = (
 
   if (parsedNumbers.length === 0) return {};
 
-  // 1. 尋找甲醛 (HCHO)：優先找靠近 HCHO/CH2O 標籤的 0~5 之間小數，支援 0.043257 黏連拆解
+  // 1. 尋找甲醛 (HCHO)：優先找主顯示區大字高的小數（排除下方色彩刻度條 0.10 / 0.15 / 0.20 等極小字）
   const hchoLabels = tokens.filter((t) =>
     /HCHO|CH2O|mg/i.test(t.text)
   );
-  const decimalCandidates = parsedNumbers.filter(
-    (n) =>
-      n.isDecimal &&
-      n.value >= 0 &&
-      n.value <= 5 &&
-      (n.confidence >= 40 || n.wasGlued)
+  const rawDecimalCandidates = parsedNumbers.filter((n) => {
+    if (!n.isDecimal || n.value < 0 || n.value > 5) return false;
+    const isStrictTwoDecimal = /^\d\.\d{2}$/.test(n.cleaned);
+    return n.wasGlued
+      ? n.confidence >= 10
+      : isStrictTwoDecimal
+        ? n.confidence >= 15
+        : n.confidence >= 40;
+  });
+  const maxDecimalHeight = Math.max(
+    0,
+    ...rawDecimalCandidates.map((n) => n.height)
   );
+  // 若存在主顯示大字（高度較高），過濾掉高度不到一半的刻度尺微字
+  const decimalCandidates = rawDecimalCandidates.filter(
+    (n) => maxDecimalHeight <= 24 || n.height >= maxDecimalHeight * 0.52
+  );
+
+  // 偵測是否為底部「0.10 / 0.15 / 0.20」同列刻度尺數字（僅當字高明顯小於主字或同列成對出現時降權）
+  const isScaleTickValue = (cand: (typeof decimalCandidates)[number]) => {
+    const isCommonTick =
+      cand.cleaned === '0.10' ||
+      cand.cleaned === '0.15' ||
+      cand.cleaned === '0.20';
+    if (!isCommonTick) return false;
+    const sameRowTicks = rawDecimalCandidates.filter(
+      (other) =>
+        other !== cand &&
+        Math.abs(other.y0 - cand.y0) <= Math.max(cand.height, other.height) * 1.4 &&
+        (other.cleaned === '0.10' ||
+          other.cleaned === '0.15' ||
+          other.cleaned === '0.20')
+    );
+    return sameRowTicks.length > 0;
+  };
 
   let bestHcho: (typeof decimalCandidates)[number] | undefined;
   if (decimalCandidates.length > 0) {
     bestHcho = [...decimalCandidates].sort((a, b) => {
       const scoreToken = (cand: typeof a) => {
-        let score = cand.confidence + cand.height * 0.5;
+        // 字高為主（主讀數字高通常是刻度文字 2.5~4 倍），信心度為輔
+        let score = cand.height * 3.0 + cand.confidence * 0.35;
+        if (isScaleTickValue(cand)) score -= 180;
         for (const lbl of hchoLabels) {
           const dist = Math.hypot(cand.x0 - lbl.x0, cand.y0 - lbl.y0);
-          if (dist < 220) score += 80;
+          if (dist < 220) score += 60;
         }
         return score;
       };
