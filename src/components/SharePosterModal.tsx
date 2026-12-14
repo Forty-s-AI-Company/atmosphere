@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   Loader2,
@@ -28,6 +28,26 @@ const buildDownloadFilename = (item: AirPurifierCase): string => {
     ''
   );
   return `空氣品質檢測-${loc}-${item.testDate}.png`;
+};
+
+const dataUrlToBlobSync = (dataUrl: string): Blob => {
+  const [header, base64] = dataUrl.split(',');
+  const mimeMatch = header.match(/data:(.*?);base64/);
+  const mimeType = mimeMatch?.[1] ?? 'image/png';
+  const binary = window.atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
+};
+
+const isMobileOrTabletDevice = (): boolean => {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIpadOs =
+    navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  return /iPhone|iPad|iPod|Android|Mobile|Tablet/i.test(ua) || isIpadOs;
 };
 
 export function SharePosterModal({
@@ -70,35 +90,77 @@ export function SharePosterModal({
     };
   }, [item, contact]);
 
-  const handleDownload = () => {
+  const preparedFile = useMemo(() => {
+    if (!poster) return null;
+    try {
+      const blob = dataUrlToBlobSync(poster.dataUrl);
+      const file = new File([blob], buildDownloadFilename(item), {
+        type: blob.type || 'image/png'
+      });
+      return { blob, file };
+    } catch {
+      return null;
+    }
+  }, [poster, item]);
+
+  const triggerDesktopDownload = () => {
     if (!poster) return;
+    const blob = preparedFile?.blob;
+    const href = blob ? URL.createObjectURL(blob) : poster.dataUrl;
     const link = document.createElement('a');
-    link.href = poster.dataUrl;
+    link.href = href;
     link.download = buildDownloadFilename(item);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    if (blob) {
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    }
     onNotify('📥 已下載高解析實測分享圖');
   };
 
-  const handleNativeShare = async () => {
+  /** 手機／平板優先呼叫系統「儲存影像」原生相簿選單，避免開出檔案下載預覽頁 */
+  const handleDownloadOrSaveToPhotos = async () => {
     if (!poster) return;
-    try {
-      const response = await fetch(poster.dataUrl);
-      const blob = await response.blob();
-      const file = new File([blob], buildDownloadFilename(item), {
-        type: 'image/png'
-      });
 
+    if (isMobileOrTabletDevice()) {
+      if (
+        preparedFile &&
+        typeof navigator.share === 'function' &&
+        (typeof navigator.canShare !== 'function' ||
+          navigator.canShare({ files: [preparedFile.file] }))
+      ) {
+        try {
+          await navigator.share({
+            files: [preparedFile.file]
+          });
+          onNotify('✅ 請在選單中點選「儲存影像」，即可存入手機／平板相片');
+          return;
+        } catch (error) {
+          if (error instanceof Error && error.name === 'AbortError') {
+            return;
+          }
+        }
+      }
+
+      onNotify('👆 請直接長按上方海報圖片 → 點選「儲存到照片 / 儲存影像」');
+      return;
+    }
+
+    triggerDesktopDownload();
+  };
+
+  const handleNativeShare = async () => {
+    if (!poster || !preparedFile) return;
+    try {
       if (
         typeof navigator.share === 'function' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [file] })
+        (typeof navigator.canShare !== 'function' ||
+          navigator.canShare({ files: [preparedFile.file] }))
       ) {
         await navigator.share({
-          files: [file],
-          title: `${item.brandAlias} 實測結果`,
-          text: `${item.location.city}・${item.location.district} 空氣品質檢測+ 現場實測分享`
+          files: [preparedFile.file],
+          title: `${item.brandAlias} 實測結果`
         });
         onNotify('✅ 已開啟系統分享面板');
         return;
@@ -110,7 +172,7 @@ export function SharePosterModal({
         typeof navigator.clipboard.write === 'function'
       ) {
         await navigator.clipboard.write([
-          new ClipboardItem({ 'image/png': blob })
+          new ClipboardItem({ 'image/png': preparedFile.blob })
         ]);
         onNotify('📋 已將分享圖片複製到剪貼簿，可直接貼上至 LINE');
         return;
@@ -121,7 +183,11 @@ export function SharePosterModal({
       }
     }
 
-    handleDownload();
+    if (isMobileOrTabletDevice()) {
+      onNotify('👆 請直接長按上方海報圖片 → 點選「儲存到照片 / 傳送」');
+      return;
+    }
+    triggerDesktopDownload();
   };
 
   return (
@@ -157,14 +223,14 @@ export function SharePosterModal({
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-emerald-800 flex items-center gap-2">
               <QrCode className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
-                已自動將「{contact.name}」與專屬永久 LINE QR Code 嵌入海報底部（手機長按圖片也可儲存）
+                已嵌入「{contact.name}」與專屬永久 LINE QR Code（手機／平板點「下載圖片」後選「儲存影像」，或直接長按圖片即可存入相片）
               </span>
             </div>
           ) : (
             <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-800">
               {contact
-                ? `目前「${contact.name}」尚未設定 LINE 加好友連結，海報底部僅顯示暱稱；至設定補上連結後即可自動生成永久 QR Code。`
-                : '登入夥伴帳號並設定 LINE 連結後，即可在海報底部自動顯示您的名字與永久 LINE QR Code。'}
+                ? `目前「${contact.name}」尚未設定 LINE 加好友連結，海報底部僅顯示暱稱；手機／平板點「下載圖片」選「儲存影像」或長按圖片即可存入相片。`
+                : '手機／平板點「下載圖片」選「儲存影像」或長按圖片即可存入相片（登入並設定 LINE 連結可嵌入永久 QR Code）。'}
             </div>
           )}
 
@@ -185,6 +251,7 @@ export function SharePosterModal({
                 <img
                   src={poster.dataUrl}
                   alt="空氣品質檢測+ 實測分享海報"
+                  style={{ WebkitTouchCallout: 'default', userSelect: 'auto' }}
                   className="w-full h-auto block select-auto"
                 />
               </div>
@@ -204,12 +271,12 @@ export function SharePosterModal({
           </button>
           <button
             type="button"
-            onClick={handleDownload}
+            onClick={handleDownloadOrSaveToPhotos}
             disabled={!poster || isGenerating}
             className="min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-black flex items-center justify-center gap-1.5 transition"
           >
             <Download className="w-4 h-4" />
-            <span>下載 PNG</span>
+            <span>下載圖片</span>
           </button>
         </div>
       </div>
