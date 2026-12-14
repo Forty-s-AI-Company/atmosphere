@@ -1,14 +1,17 @@
 import { ChevronDown, X } from 'lucide-react';
-import type { FilterPillId, SortOption } from '../types/case';
+import { SCENARIO_OPTIONS } from '../constants/airQuality';
+import type { FilterPillId, SortOption, TestScenario } from '../types/case';
 
 interface FilterPopoverProps {
   selectedLocation: string;
   locationOptions: string[];
+  selectedScenario: 'all' | TestScenario;
   sortBy: SortOption;
   activePill: FilterPillId;
   activeFilterCount: number;
   filterPills: Array<{ id: FilterPillId; label: string; count: number }>;
   onSelectLocation: (loc: string) => void;
+  onSelectScenario: (scenario: 'all' | TestScenario) => void;
   onChangeSortBy: (sort: SortOption) => void;
   onSelectPill: (pill: FilterPillId) => void;
   onResetFilters: () => void;
@@ -18,11 +21,13 @@ interface FilterPopoverProps {
 export function FilterPopover({
   selectedLocation,
   locationOptions,
+  selectedScenario,
   sortBy,
   activePill,
   activeFilterCount,
   filterPills,
   onSelectLocation,
+  onSelectScenario,
   onChangeSortBy,
   onSelectPill,
   onResetFilters,
@@ -91,6 +96,31 @@ export function FilterPopover({
               </select>
               <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2 pointer-events-none" />
             </div>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-extrabold text-slate-500 mb-1">
+            🔬 實測情境
+          </label>
+          <div className="relative flex items-center">
+            <select
+              aria-label="實測情境篩選"
+              value={selectedScenario}
+              onChange={(e) => {
+                onSelectScenario(e.target.value as 'all' | TestScenario);
+                onClose();
+              }}
+              className="w-full min-h-[38px] appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-2.5 pr-7 py-1.5 text-xs font-bold text-slate-800"
+            >
+              <option value="all">全部實測情境</option>
+              {SCENARIO_OPTIONS.map((sc) => (
+                <option key={sc.id} value={sc.id}>
+                  {sc.title}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2 pointer-events-none" />
           </div>
         </div>
 

@@ -10,7 +10,8 @@ import {
 import type {
   AirPurifierCase,
   FilterPillId,
-  SortOption
+  SortOption,
+  TestScenario
 } from '../types/case';
 import {
   computeDatabaseStats,
@@ -61,6 +62,9 @@ export function useAirCases() {
   const [cases, setCases] = useState<AirPurifierCase[]>(loadStoredCases);
   const [cloudReady, setCloudReady] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState('全部地區');
+  const [selectedScenario, setSelectedScenario] = useState<'all' | TestScenario>(
+    'all'
+  );
   const [activePill, setActivePill] = useState<FilterPillId>('all');
   const [sortBy, setSortBy] = useState<SortOption>('pm_desc');
 
@@ -93,6 +97,7 @@ export function useAirCases() {
       const saved = cloudReady ? await createCloudCase(newCase) : newCase;
       setCases((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
       setSelectedLocation('全部地區');
+      setSelectedScenario('all');
       setActivePill('all');
       return saved;
     },
@@ -126,20 +131,23 @@ export function useAirCases() {
   const resetToDefaultCases = useCallback(() => {
     setCases(SHOW_SAMPLE_CASES ? INITIAL_CASES : []);
     setSelectedLocation('全部地區');
+    setSelectedScenario('all');
     setActivePill('all');
   }, []);
 
   const resetFilters = useCallback(() => {
     setSelectedLocation('全部地區');
+    setSelectedScenario('all');
     setActivePill('all');
   }, []);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (selectedLocation !== '全部地區') count += 1;
+    if (selectedScenario !== 'all') count += 1;
     if (activePill !== 'all') count += 1;
     return count;
-  }, [selectedLocation, activePill]);
+  }, [selectedLocation, selectedScenario, activePill]);
 
   const dynamicLocationOptions = useMemo(() => {
     const set = new Set<string>(['全部地區']);
@@ -191,6 +199,12 @@ export function useAirCases() {
         ) {
           return false;
         }
+        if (
+          selectedScenario !== 'all' &&
+          item.scenario !== selectedScenario
+        ) {
+          return false;
+        }
         const summary = deriveCaseSummary(item);
         if (
           activePill === 'pm_high' &&
@@ -224,7 +238,7 @@ export function useAirCases() {
           new Date(b.testDate).getTime() - new Date(a.testDate).getTime()
         );
       });
-  }, [cases, selectedLocation, activePill, sortBy]);
+  }, [cases, selectedLocation, selectedScenario, activePill, sortBy]);
 
   const databaseStats = useMemo(() => computeDatabaseStats(cases), [cases]);
 
@@ -234,6 +248,8 @@ export function useAirCases() {
     showSampleCases: SHOW_SAMPLE_CASES,
     selectedLocation,
     setSelectedLocation,
+    selectedScenario,
+    setSelectedScenario,
     activePill,
     setActivePill,
     sortBy,

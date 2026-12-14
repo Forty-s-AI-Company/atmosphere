@@ -118,6 +118,13 @@ export default function App() {
     setShowAuthModal(true);
   }, [partnerAuth.currentPartner]);
 
+  // 裝置預覽模式僅限系統管理員；一般帳號與訪客自動維持原生自適應排版
+  useEffect(() => {
+    if (!partnerAuth.isAdmin && viewport.viewportMode !== 'auto') {
+      viewport.selectViewport('auto');
+    }
+  }, [partnerAuth.isAdmin, viewport]);
+
   // 若已登入且目前網址尚未帶 ID，自動將網址補上 /{partnerId}
   useEffect(() => {
     if (partnerAuth.currentPartner && !urlPartnerId) {
@@ -480,24 +487,10 @@ export default function App() {
             }
           >
             <AppHeader
-              isCompactDevice={viewport.isCompactDevice}
-              filterPopoverOpen={filterPopoverOpen}
               menuOpen={menuOpen}
               hasLineContact={Boolean(activeLineContact?.lineUrl)}
               activeFilterCount={airCases.activeFilterCount}
               forceLandscape={viewport.forceLandscape}
-              currentPartner={partnerAuth.currentPartner}
-              isAdmin={partnerAuth.isAdmin}
-              myReportCount={myUploadedCases.length}
-              onOpenAuth={() => handleOpenAuthFromSettings('login')}
-              onOpenMyReports={() => {
-                setMenuOpen(false);
-                setShowMyReportsModal(true);
-              }}
-              onToggleFilterPopover={() => {
-                setMenuOpen(false);
-                setFilterPopoverOpen((prev) => !prev);
-              }}
               onToggleMenu={() => {
                 setFilterPopoverOpen(false);
                 setMenuOpen((prev) => !prev);
@@ -509,11 +502,13 @@ export default function App() {
                   <FilterPopover
                     selectedLocation={airCases.selectedLocation}
                     locationOptions={airCases.dynamicLocationOptions}
+                    selectedScenario={airCases.selectedScenario}
                     sortBy={airCases.sortBy}
                     activePill={airCases.activePill}
                     activeFilterCount={airCases.activeFilterCount}
                     filterPills={airCases.filterPills}
                     onSelectLocation={airCases.setSelectedLocation}
+                    onSelectScenario={airCases.setSelectedScenario}
                     onChangeSortBy={airCases.setSortBy}
                     onSelectPill={airCases.setActivePill}
                     onResetFilters={airCases.resetFilters}
@@ -527,6 +522,14 @@ export default function App() {
                     activeLineContact={activeLineContact}
                     currentPartner={partnerAuth.currentPartner}
                     isAdmin={partnerAuth.isAdmin}
+                    isCompactDevice={viewport.isCompactDevice}
+                    activeFilterCount={airCases.activeFilterCount}
+                    myReportCount={myUploadedCases.length}
+                    onOpenFilter={() => {
+                      setMenuOpen(false);
+                      setFilterPopoverOpen(true);
+                    }}
+                    onOpenMyReports={() => setShowMyReportsModal(true)}
                     onAddReport={handleClickAdd}
                     onOpenAuth={() => handleOpenAuthFromSettings('login')}
                     onOpenSettings={() => setShowSettingsModal(true)}
@@ -542,11 +545,13 @@ export default function App() {
                   databaseStats={airCases.databaseStats}
                   selectedLocation={airCases.selectedLocation}
                   locationOptions={airCases.dynamicLocationOptions}
+                  selectedScenario={airCases.selectedScenario}
                   sortBy={airCases.sortBy}
                   activePill={airCases.activePill}
                   activeFilterCount={airCases.activeFilterCount}
                   filterPills={airCases.filterPills}
                   onSelectLocation={airCases.setSelectedLocation}
+                  onSelectScenario={airCases.setSelectedScenario}
                   onChangeSortBy={airCases.setSortBy}
                   onSelectPill={airCases.setActivePill}
                   onResetFilters={airCases.resetFilters}

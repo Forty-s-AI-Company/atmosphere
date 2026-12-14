@@ -281,68 +281,70 @@ export function SettingsModal({
               )}
             </div>
 
-            {/* 裝置顯示模擬切換 */}
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-black text-slate-800">裝置預覽模式</span>
-                <span className="text-[11px] font-mono text-slate-500">
-                  {orientationText}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {VIEWPORT_PRESETS.map((preset) => {
-                  const Icon = VIEWPORT_ICONS[preset.id];
-                  const isActive = viewportMode === preset.id;
-
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => onSelectViewport(preset.id)}
-                      className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
-                        isActive
-                          ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{preset.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {viewportMode === 'mobile' && (
-                <button
-                  type="button"
-                  onClick={onToggleMobileOrientation}
-                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 transition"
-                >
-                  <RotateCw className="w-4 h-4" />
-                  <span>
-                    {mobileOrientation === 'portrait'
-                      ? '直拿 ↔ 切換為手機橫放'
-                      : '橫放 ↔ 切換為手機直拿'}
+            {/* 裝置顯示模擬切換（僅系統管理員可見） */}
+            {isAdmin && (
+              <div className="pt-3 border-t border-slate-100 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-slate-800">裝置預覽模式</span>
+                  <span className="text-[11px] font-mono text-slate-500">
+                    {orientationText}
                   </span>
-                </button>
-              )}
+                </div>
 
-              {viewportMode === 'tablet' && (
-                <button
-                  type="button"
-                  onClick={onToggleTabletOrientation}
-                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 transition"
-                >
-                  <RotateCw className="w-4 h-4" />
-                  <span>
-                    {tabletOrientation === 'portrait'
-                      ? '直拿 ↔ 切換為平板橫放'
-                      : '橫放 ↔ 切換為平板直拿'}
-                  </span>
-                </button>
-              )}
-            </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {VIEWPORT_PRESETS.map((preset) => {
+                    const Icon = VIEWPORT_ICONS[preset.id];
+                    const isActive = viewportMode === preset.id;
+
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => onSelectViewport(preset.id)}
+                        className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                          isActive
+                            ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {viewportMode === 'mobile' && (
+                  <button
+                    type="button"
+                    onClick={onToggleMobileOrientation}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 transition"
+                  >
+                    <RotateCw className="w-4 h-4" />
+                    <span>
+                      {mobileOrientation === 'portrait'
+                        ? '直拿 ↔ 切換為手機橫放'
+                        : '橫放 ↔ 切換為手機直拿'}
+                    </span>
+                  </button>
+                )}
+
+                {viewportMode === 'tablet' && (
+                  <button
+                    type="button"
+                    onClick={onToggleTabletOrientation}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 transition"
+                  >
+                    <RotateCw className="w-4 h-4" />
+                    <span>
+                      {tabletOrientation === 'portrait'
+                        ? '直拿 ↔ 切換為平板橫放'
+                        : '橫放 ↔ 切換為平板直拿'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* 資料維護 */}
             <div className="pt-3 border-t border-slate-100 space-y-2">

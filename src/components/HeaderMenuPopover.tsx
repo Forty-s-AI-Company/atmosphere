@@ -1,4 +1,11 @@
-import { LogIn, Plus, Settings, X } from 'lucide-react';
+import {
+  ClipboardList,
+  LogIn,
+  Plus,
+  Settings,
+  SlidersHorizontal,
+  X
+} from 'lucide-react';
 import type { CaseReporter, PartnerProfile } from '../types/auth';
 
 function LineBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
@@ -18,6 +25,11 @@ interface HeaderMenuPopoverProps {
   activeLineContact: CaseReporter | null;
   currentPartner: PartnerProfile | null;
   isAdmin?: boolean;
+  isCompactDevice: boolean;
+  activeFilterCount: number;
+  myReportCount: number;
+  onOpenFilter: () => void;
+  onOpenMyReports: () => void;
   onAddReport: () => void;
   onOpenAuth: () => void;
   onOpenSettings: () => void;
@@ -25,12 +37,17 @@ interface HeaderMenuPopoverProps {
 }
 
 /**
- * 頁首漢堡條展開選單：收納 LINE 聯絡、新增實測回報與顯示／系統設定，避免遮擋卡片數據
+ * 頁首漢堡條展開選單：收納 LINE 聯絡、條件篩選、我的上傳、新增實測回報與顯示／系統設定
  */
 export function HeaderMenuPopover({
   activeLineContact,
   currentPartner,
   isAdmin = false,
+  isCompactDevice,
+  activeFilterCount,
+  myReportCount,
+  onOpenFilter,
+  onOpenMyReports,
   onAddReport,
   onOpenAuth,
   onOpenSettings,
@@ -93,6 +110,80 @@ export function HeaderMenuPopover({
                 </span>
               </span>
             </a>
+          )}
+
+          {isCompactDevice && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenFilter();
+              }}
+              aria-label="條件篩選與排序"
+              className="w-full px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-[0.99] border border-slate-200 flex items-center gap-2.5 transition"
+            >
+              <span className="w-9 h-9 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <SlidersHorizontal className="w-4 h-4" />
+              </span>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="flex items-center gap-1.5 text-xs font-black text-slate-900">
+                  <span>條件篩選與排序</span>
+                  {activeFilterCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </span>
+                <span className="block text-[11px] font-bold text-slate-500">
+                  地區・實測情境・排序
+                </span>
+              </span>
+            </button>
+          )}
+
+          {currentPartner && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenMyReports();
+              }}
+              aria-label={isAdmin ? '全站實測紀錄管理' : '我的實測上傳紀錄'}
+              className={`w-full px-2.5 py-2 rounded-xl active:scale-[0.99] border flex items-center gap-2.5 transition ${
+                isAdmin
+                  ? 'bg-amber-50 hover:bg-amber-100 border-amber-200'
+                  : 'bg-sky-50 hover:bg-sky-100 border-sky-200'
+              }`}
+            >
+              <span
+                className={`w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 shadow-xs ${
+                  isAdmin ? 'bg-amber-600' : 'bg-sky-600'
+                }`}
+              >
+                <ClipboardList className="w-4 h-4" />
+              </span>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="flex items-center gap-1.5 text-xs font-black text-slate-900">
+                  <span>{isAdmin ? '全站管理' : '我的上傳'}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-white text-[10px] font-black leading-none ${
+                      isAdmin ? 'bg-amber-600' : 'bg-sky-600'
+                    }`}
+                  >
+                    {myReportCount}
+                  </span>
+                </span>
+                <span
+                  className={`block text-[11px] font-bold ${
+                    isAdmin ? 'text-amber-800' : 'text-sky-700'
+                  }`}
+                >
+                  {isAdmin
+                    ? '檢視、編輯或刪除全站紀錄'
+                    : '觀看、編輯或刪除我的紀錄'}
+                </span>
+              </span>
+            </button>
           )}
 
           <button
@@ -165,7 +256,7 @@ export function HeaderMenuPopover({
                 顯示與系統設定
               </span>
               <span className="block text-[11px] font-bold text-slate-500">
-                帳號・LINE 連結・裝置畫面
+                {isAdmin ? '帳號・LINE 連結・裝置畫面' : '帳號・LINE 連結'}
               </span>
             </span>
           </button>
