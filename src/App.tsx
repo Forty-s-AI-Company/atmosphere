@@ -12,6 +12,7 @@ import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { MyReportsModal } from './components/MyReportsModal';
 import { ReportModal } from './components/ReportModal';
 import { SettingsModal } from './components/SettingsModal';
+import { SharePosterModal } from './components/SharePosterModal';
 import { useAirCases } from './hooks/useAirCases';
 import { usePartnerAuth } from './hooks/usePartnerAuth';
 import { useToast } from './hooks/useToast';
@@ -77,6 +78,9 @@ export default function App() {
   const [lightboxCase, setLightboxCase] = useState<AirPurifierCase | null>(null);
   const [lightboxTab, setLightboxTab] = useState<EvidenceTab>('pm25_hcho');
   const [noteCase, setNoteCase] = useState<AirPurifierCase | null>(null);
+  const [sharePosterCase, setSharePosterCase] = useState<AirPurifierCase | null>(
+    null
+  );
   const [zoomedImage, setZoomedImage] = useState<ImageGalleryTarget | null>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
@@ -310,6 +314,26 @@ export default function App() {
       item={noteCase}
       isContainedInFrame={isFrameVisible}
       onClose={() => setNoteCase(null)}
+    />
+  );
+
+  const sharePosterContact: CaseReporter | null = sharePosterCase
+    ? partnerAuth.currentPartner
+      ? {
+          partnerId: partnerAuth.currentPartner.partnerId,
+          name: partnerAuth.currentPartner.name,
+          lineUrl: partnerAuth.currentPartner.lineUrl
+        }
+      : activeLineContact ?? sharePosterCase.reporter ?? null
+    : null;
+
+  const sharePosterNode = sharePosterCase && (
+    <SharePosterModal
+      item={sharePosterCase}
+      contact={sharePosterContact}
+      isContainedInFrame={isFrameVisible}
+      onNotify={showToast}
+      onClose={() => setSharePosterCase(null)}
     />
   );
 
@@ -628,6 +652,7 @@ export default function App() {
                           onToggleSwap={handleToggleSwap}
                           onOpenLightbox={handleOpenLightbox}
                           onOpenNote={handleOpenNote}
+                          onShareCase={(target) => setSharePosterCase(target)}
                           onZoomImage={handleZoomImage}
                           onEdit={handleEditCase}
                           onDelete={handleDeleteCase}
@@ -642,6 +667,7 @@ export default function App() {
             {isFrameVisible && myReportsNode}
             {isFrameVisible && lightboxNode}
             {isFrameVisible && noteNode}
+            {isFrameVisible && sharePosterNode}
             {isFrameVisible && settingsNode}
             {isFrameVisible && authNode}
           </div>
@@ -651,6 +677,7 @@ export default function App() {
       {!isFrameVisible && myReportsNode}
       {!isFrameVisible && lightboxNode}
       {!isFrameVisible && noteNode}
+      {!isFrameVisible && sharePosterNode}
       {!isFrameVisible && settingsNode}
       {!isFrameVisible && authNode}
 

@@ -9,6 +9,7 @@ import {
   Lock,
   MapPin,
   Pencil,
+  Share2,
   ShieldCheck,
   Trash2,
   ZoomIn
@@ -30,6 +31,7 @@ interface CaseCardProps {
   onToggleSwap: (id: string) => void;
   onOpenLightbox: (item: AirPurifierCase) => void;
   onOpenNote: (item: AirPurifierCase) => void;
+  onShareCase: (item: AirPurifierCase) => void;
   onZoomImage: (target: ImageGalleryTarget) => void;
   onEdit: (item: AirPurifierCase) => void;
   onDelete: (id: string) => void;
@@ -160,6 +162,7 @@ export function CaseCard({
   onToggleSwap,
   onOpenLightbox,
   onOpenNote,
+  onShareCase,
   onZoomImage,
   onEdit,
   onDelete
@@ -491,11 +494,11 @@ export function CaseCard({
             </div>
           </div>
 
-          <div className="mt-2 lg:mt-3 pt-2 lg:pt-3 border-t border-slate-100 flex items-center gap-2 shrink-0">
+          <div className="mt-2 lg:mt-3 pt-2 lg:pt-3 border-t border-slate-100 flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onToggleSwap(item.id)}
-              className={`flex-1 min-h-[36px] lg:min-h-[42px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition ${
+              className={`flex-1 min-h-[36px] lg:min-h-[42px] px-2 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition ${
                 isSwapped
                   ? 'bg-emerald-800 text-white'
                   : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white'
@@ -507,7 +510,7 @@ export function CaseCard({
             <button
               type="button"
               onClick={() => onOpenLightbox(item)}
-              className="flex-1 min-h-[36px] lg:min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition"
+              className="flex-1 min-h-[36px] lg:min-h-[42px] px-2 sm:px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition"
             >
               <ZoomIn className="w-4 h-4 text-sky-400 shrink-0" />
               <span>放大對比</span>
@@ -526,6 +529,16 @@ export function CaseCard({
             >
               <FileText className="w-4 h-4" />
               {!canViewNotes && <Lock className="w-3 h-3 opacity-75" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onShareCase(item)}
+              aria-label="分享實測圖片"
+              title="產生實測分享圖（含數據與 LINE QR Code）"
+              className="min-h-[36px] lg:min-h-[42px] px-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 flex items-center justify-center shrink-0 transition"
+            >
+              <Share2 className="w-4 h-4" />
             </button>
           </div>
         </div>
