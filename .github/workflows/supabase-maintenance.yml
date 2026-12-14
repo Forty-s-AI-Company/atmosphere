@@ -1,0 +1,63 @@
+name: Supabase Weekly Maintenance & Keep-Alive
+
+on:
+  schedule:
+    # 每週一與週四 台灣時間 03:23（UTC 週日、週三 19:23）離峰執行，並避開整點尖峰排隊
+    - cron: '23 19 * * 0,3'
+  workflow_dispatch:
+
+jobs:
+  supabase-maintenance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate required Supabase secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Missing SUPABASE_URL or SUPABASE_ANON_KEY in GitHub Actions Secrets."
+            exit 1
+          fi
+
+      - name: Ping PostgreSQL via PostgREST (Read Activity)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          BASE_URL="${SUPABASE_URL%/}"
+          AUTH_ARGS=()
+          case "$SUPABASE_ANON_KEY" in
+            sb_*) ;;
+            *) AUTH_ARGS=(-H "Authorization: Bearer ${SUPABASE_ANON_KEY}") ;;
+          esac
+          curl --fail-with-body -sS -X GET \
+            "${BASE_URL}/rest/v1/air_cases?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            "${AUTH_ARGS[@]}" \
+            -o /tmp/ping_result.json
+          echo "PostgREST read check succeeded."
+
+      - name: Run Scheduled Maintenance RPC (Session Cleanup & Snapshot)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "SUPABASE_SERVICE_ROLE_KEY not set; skipping privileged maintenance RPC."
+            exit 0
+          fi
+          BASE_URL="${SUPABASE_URL%/}"
+          AUTH_ARGS=()
+          case "$SUPABASE_SERVICE_ROLE_KEY" in
+            sb_*) ;;
+            *) AUTH_ARGS=(-H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}") ;;
+          esac
+          curl --fail-with-body -sS -X POST \
+            "${BASE_URL}/rest/v1/rpc/run_scheduled_maintenance" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            "${AUTH_ARGS[@]}" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo ""
+          echo "Weekly maintenance RPC succeeded."
