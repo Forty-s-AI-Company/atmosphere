@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -19,6 +19,7 @@ import type { AirPurifierCase, ImageGalleryTarget } from '../types/case';
 import {
   buildCaseGallerySlides,
   deriveCaseSummary,
+  findStageByRole,
   getCaseElapsedLabel,
   stripBrandPrefix
 } from '../utils/caseHelpers';
@@ -170,12 +171,65 @@ export function CaseCard({
 }: CaseCardProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const summary = deriveCaseSummary(item);
-  const activeCardImg = isSwapped
-    ? summary.cardAfterImg
-    : summary.cardBeforeImg;
-  const activeCardPos = isSwapped
-    ? summary.cardAfterPos
-    : summary.cardBeforePos;
+  const beforeStage =
+    findStageByRole(item.stages, 'competitor_or_before') ?? item.stages[0];
+  const afterStage =
+    findStageByRole(item.stages, 'amway_after') ??
+    item.stages[item.stages.length - 1];
+
+  const hasPm03 =
+    summary.beforePm03 !== null || summary.afterPm03 !== null;
+  const hasPm25 =
+    summary.beforePm25 !== null || summary.afterPm25 !== null;
+  const hasFormaldehyde =
+    summary.beforeFormaldehyde !== null || summary.afterFormaldehyde !== null;
+
+  const hasPm25Mode =
+    hasPm25 ||
+    hasFormaldehyde ||
+    Boolean(
+      beforeStage?.evidenceImages.pm25AndHcho ||
+        afterStage?.evidenceImages.pm25AndHcho
+    );
+  const hasPm03Mode =
+    hasPm03 ||
+    Boolean(beforeStage?.evidenceImages.pm03 || afterStage?.evidenceImages.pm03);
+  const canToggleMetricMode = hasPm25Mode && hasPm03Mode;
+
+  const [metricMode, setMetricMode] = useState<'auto' | 'pm25' | 'pm03'>('auto');
+
+  useEffect(() => {
+    setMetricMode('auto');
+  }, [hasPm25, hasFormaldehyde, hasPm03]);
+
+  const activeMetricMode: 'pm25' | 'pm03' =
+    metricMode === 'pm03' && hasPm03Mode
+      ? 'pm03'
+      : metricMode === 'pm25' && hasPm25Mode
+        ? 'pm25'
+        : hasPm25 || hasFormaldehyde
+          ? 'pm25'
+          : hasPm03Mode
+            ? 'pm03'
+            : hasPm25Mode
+              ? 'pm25'
+              : 'pm03';
+
+  const activeStage = isSwapped ? afterStage : beforeStage;
+  const modeCardImg =
+    activeMetricMode === 'pm03'
+      ? activeStage?.evidenceImages.pm03
+      : activeStage?.evidenceImages.pm25AndHcho;
+  const modeCardPos =
+    activeMetricMode === 'pm03'
+      ? activeStage?.evidenceImages.pm03Position
+      : activeStage?.evidenceImages.pm25AndHchoPosition;
+
+  const activeCardImg =
+    modeCardImg || (isSwapped ? summary.cardAfterImg : summary.cardBeforeImg);
+  const activeCardPos =
+    (modeCardImg ? modeCardPos : undefined) ||
+    (isSwapped ? summary.cardAfterPos : summary.cardBeforePos);
 
   const isAmwayOnly = item.scenario === 'amway_only';
   const amwayModelTag =
@@ -201,13 +255,6 @@ export function CaseCard({
     summary.beforeFormaldehyde !== null &&
     summary.beforeFormaldehyde >= AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax;
 
-  const hasPm03 =
-    summary.beforePm03 !== null || summary.afterPm03 !== null;
-  const hasPm25 =
-    summary.beforePm25 !== null || summary.afterPm25 !== null;
-  const hasFormaldehyde =
-    summary.beforeFormaldehyde !== null || summary.afterFormaldehyde !== null;
-
   const visibleTiles: Array<{
     key: string;
     label: string;
@@ -220,7 +267,35 @@ export function CaseCard({
     formatValue: (val: number) => string;
   }> = [];
 
-  if (hasPm03 || (!hasPm25 && !hasFormaldehyde)) {
+  if (activeMetricMode === 'pm25') {
+    if (hasPm25 || !hasFormaldehyde) {
+      visibleTiles.push({
+        key: 'pm25',
+        label: isAmwayOnly ? '室內/出風 PM2.5' : '出風口 PM2.5',
+        unit: 'µg/m³',
+        standardText: `安全標準 < ${AIR_QUALITY_THRESHOLDS.pm25SafeMax}`,
+        beforeValue: summary.beforePm25,
+        afterValue: summary.afterPm25,
+        isDangerBefore: isPm25Danger,
+        dangerTone: 'red',
+        formatValue: (val) => val.toLocaleString()
+      });
+    }
+
+    if (hasFormaldehyde) {
+      visibleTiles.push({
+        key: 'formaldehyde',
+        label: isAmwayOnly ? '室內/出風甲醛' : '出風口甲醛',
+        unit: 'mg/m³',
+        standardText: `安全標準 < ${AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax}`,
+        beforeValue: summary.beforeFormaldehyde,
+        afterValue: summary.afterFormaldehyde,
+        isDangerBefore: isFormDanger,
+        dangerTone: 'orange',
+        formatValue: (val) => val.toFixed(2)
+      });
+    }
+  } else {
     let pm03StandardText = `出風口目標 < ${AIR_QUALITY_THRESHOLDS.pm03SafeMax} 顆`;
     if (isAmwayOnly) {
       if (
@@ -253,32 +328,6 @@ export function CaseCard({
       afterValue: summary.afterPm03,
       isDangerBefore: isPmDanger,
       dangerTone: 'red',
-      formatValue: (val) => val.toLocaleString()
-    });
-  }
-
-  if (hasFormaldehyde || (!hasPm25 && !hasPm03)) {
-    visibleTiles.push({
-      key: 'formaldehyde',
-      label: isAmwayOnly ? '室內/出風甲醛' : '出風口甲醛',
-      unit: 'mg/m³',
-      standardText: `安全標準 < ${AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax}`,
-      beforeValue: summary.beforeFormaldehyde,
-      afterValue: summary.afterFormaldehyde,
-      isDangerBefore: isFormDanger,
-      dangerTone: 'orange',
-      formatValue: (val) => val.toFixed(2)
-    });
-  } else if (hasPm25) {
-    visibleTiles.push({
-      key: 'pm25',
-      label: isAmwayOnly ? '室內/出風 PM2.5' : '出風口 PM2.5',
-      unit: 'µg/m³',
-      standardText: `安全標準 < ${AIR_QUALITY_THRESHOLDS.pm25SafeMax}`,
-      beforeValue: summary.beforePm25,
-      afterValue: summary.afterPm25,
-      isDangerBefore: isPm25Danger,
-      dangerTone: 'orange',
       formatValue: (val) => val.toLocaleString()
     });
   }
@@ -449,17 +498,10 @@ export function CaseCard({
             }
           >
             <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h2 className="text-sm sm:text-base lg:text-xl font-black text-slate-900 leading-tight truncate">
                   {stripBrandPrefix(item.brandAlias)}
                 </h2>
-                {item.filterAge.trim() && (
-                  <p className="text-[11px] font-bold text-slate-500 mt-0.5 truncate">
-                    {isAmwayOnly
-                      ? `實測坪數：${item.filterAge}`
-                      : `濾網使用：${item.filterAge}`}
-                  </p>
-                )}
               </div>
               <span
                 className={`inline-flex items-center gap-1 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-md shrink-0 transition-colors ${
@@ -472,6 +514,53 @@ export function CaseCard({
                 <span>{isSwapped ? elapsedLabel : `實測 ${item.testDate}`}</span>
               </span>
             </div>
+
+            {(item.filterAge.trim() || canToggleMetricMode) && (
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                {item.filterAge.trim() ? (
+                  <p className="text-[11px] font-bold text-slate-500 truncate">
+                    {isAmwayOnly
+                      ? `實測坪數：${item.filterAge}`
+                      : `濾網使用：${item.filterAge}`}
+                  </p>
+                ) : (
+                  <span className="text-[11px] font-bold text-slate-400">
+                    切換圖文數據
+                  </span>
+                )}
+
+                {canToggleMetricMode && (
+                  <div
+                    role="group"
+                    aria-label="切換顯示數據與照片"
+                    className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setMetricMode('pm25')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black transition ${
+                        activeMetricMode === 'pm25'
+                          ? 'bg-slate-900 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      PM2.5/甲醛
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMetricMode('pm03')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black transition ${
+                        activeMetricMode === 'pm03'
+                          ? 'bg-slate-900 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      PM0.3
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div
               className={`mt-2.5 lg:mt-4 grid gap-2 lg:gap-3 ${
