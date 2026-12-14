@@ -24,7 +24,8 @@ const CATEGORY_LABELS: Array<{ id: GalleryCategory; label: string }> = [
   { id: 'all', label: '全部照片' },
   { id: 'pm03', label: 'PM0.3 粒子' },
   { id: 'pm25_hcho', label: 'PM2.5 & 甲醛' },
-  { id: 'filter', label: '濾網對比' }
+  { id: 'filter', label: '濾網對比' },
+  { id: 'environment', label: '空間環境' }
 ];
 
 /**
@@ -58,7 +59,8 @@ export function ImagePreviewModal({
       all: safeSlides.length,
       pm03: 0,
       pm25_hcho: 0,
-      filter: 0
+      filter: 0,
+      environment: 0
     };
     for (const slide of safeSlides) {
       counts[slide.category] += 1;

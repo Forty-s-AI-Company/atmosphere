@@ -10,7 +10,7 @@ export type StageRole = 'baseline' | 'competitor_or_before' | 'amway_after';
 export type StageStatus = 'baseline' | 'danger' | 'safe';
 
 /** 燈箱與填報的分頁類別 */
-export type EvidenceTab = 'pm25_hcho' | 'pm03' | 'filter';
+export type EvidenceTab = 'pm25_hcho' | 'pm03' | 'filter' | 'environment';
 
 /** 全圖放大檢視分類 */
 export type GalleryCategory = 'all' | EvidenceTab;
@@ -94,6 +94,14 @@ export interface FilterComparison {
   afterPosition?: string;
 }
 
+/** 單純室內空間／清淨機擺放環境照 */
+export interface EnvironmentPhoto {
+  id: string;
+  img: string;
+  position?: string;
+  caption?: string;
+}
+
 export interface CaseFlags {
   filterIsNew: boolean;
   hasOdor: boolean;
@@ -114,6 +122,7 @@ export interface AirPurifierCase {
   elapsedTime?: ElapsedTimeInfo;
   stages: TestStage[];
   filterComparison: FilterComparison | null;
+  environmentPhotos?: EnvironmentPhoto[];
   isDefaultSample?: boolean;
   reporter?: CaseReporter;
 }
@@ -145,6 +154,13 @@ export interface StageFormInput {
   measuredAt: string;
 }
 
+export interface EnvironmentPhotoFormInput {
+  id: string;
+  img: string;
+  position: string;
+  caption: string;
+}
+
 /** 填報表單狀態（依階段結構化，避免 s0/s1/s2 平面重複欄位） */
 export interface ReportFormState {
   scenario: TestScenario;
@@ -165,4 +181,5 @@ export interface ReportFormState {
     beforePosition: string;
     afterPosition: string;
   };
+  environmentPhotos: EnvironmentPhotoFormInput[];
 }

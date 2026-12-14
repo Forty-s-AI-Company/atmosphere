@@ -5,6 +5,7 @@ import {
   Camera,
   Clock,
   FileText,
+  Home,
   Lock,
   MapPin,
   Pencil,
@@ -352,23 +353,46 @@ export function CaseCard({
             </span>
 
             {activeCardImg && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onZoomImage({
-                    slides: buildCaseGallerySlides(item),
-                    initialUrl: activeCardImg,
-                    initialCategory: 'all',
-                    title: item.brandAlias
-                  });
-                }}
-                aria-label="放大檢視完整圖片"
-                title="放大看全圖"
-                className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-white border border-white/20 shadow transition shrink-0"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {(item.environmentPhotos?.length ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const envPhotos = item.environmentPhotos ?? [];
+                      onZoomImage({
+                        slides: buildCaseGallerySlides(item),
+                        initialUrl: envPhotos[0].img,
+                        initialCategory: 'environment',
+                        title: item.brandAlias
+                      });
+                    }}
+                    aria-label={`檢視空間環境照（${item.environmentPhotos?.length ?? 0} 張）`}
+                    title="查看單純空間環境照"
+                    className="px-2 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-white border border-white/20 shadow text-[11px] font-black flex items-center gap-1 transition"
+                  >
+                    <Home className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>空間照 {item.environmentPhotos?.length}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onZoomImage({
+                      slides: buildCaseGallerySlides(item),
+                      initialUrl: activeCardImg,
+                      initialCategory: 'all',
+                      title: item.brandAlias
+                    });
+                  }}
+                  aria-label="放大檢視完整圖片"
+                  title="放大看全圖"
+                  className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-white border border-white/20 shadow transition shrink-0"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+              </div>
             )}
           </div>
         </div>

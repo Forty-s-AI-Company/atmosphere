@@ -1,4 +1,4 @@
-import { Camera, Filter, Layers, MapPin, Wind, X, ZoomIn } from 'lucide-react';
+import { Camera, Filter, Home, Layers, MapPin, Wind, X, ZoomIn } from 'lucide-react';
 import type {
   AirPurifierCase,
   EvidenceTab,
@@ -246,6 +246,12 @@ export function ComparisonLightbox({
       label: '逸新濾網實拍對比',
       enabled: availability.hasFilter,
       Icon: Filter
+    },
+    {
+      id: 'environment',
+      label: '空間環境照',
+      enabled: availability.hasEnvironment,
+      Icon: Home
     }
   ];
 
@@ -602,6 +608,53 @@ export function ComparisonLightbox({
               </div>
             </div>
           )}
+
+          {activeTab === 'environment' &&
+            lightboxCase.environmentPhotos &&
+            lightboxCase.environmentPhotos.length > 0 && (
+              <div
+                className={`h-full min-h-0 grid ${
+                  isCompactDevice ? 'gap-2' : 'gap-4'
+                } ${
+                  lightboxCase.environmentPhotos.length === 1
+                    ? 'grid-cols-1'
+                    : isPortraitView
+                    ? 'grid-cols-1 auto-rows-fr'
+                    : lightboxCase.environmentPhotos.length <= 2
+                    ? 'grid-cols-2'
+                    : 'grid-cols-2 auto-rows-fr'
+                }`}
+              >
+                {lightboxCase.environmentPhotos.map((photo, idx) => (
+                  <div
+                    key={photo.id || `${lightboxCase.id}-env-${idx}`}
+                    className="h-full min-h-[160px] rounded-2xl border-2 border-amber-300 overflow-hidden shadow-xs bg-slate-900"
+                  >
+                    <div
+                      style={{
+                        backgroundImage: `url("${photo.img}")`,
+                        backgroundPosition: photo.position || '50% 50%'
+                      }}
+                      className="relative h-full w-full bg-cover"
+                    >
+                      <span className="absolute top-2.5 left-2.5 max-w-[calc(100%-3.5rem)] truncate px-3 py-1 rounded-full bg-slate-900/90 text-white text-xs font-black shadow-md border border-white/15">
+                        {photo.caption?.trim() || `空間環境照 #${idx + 1}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openCategoryZoom(photo.img, 'environment')
+                        }
+                        aria-label="放大看全圖"
+                        className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white border border-white/20 shadow"
+                      >
+                        <ZoomIn className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
         </div>
       </div>
     </div>

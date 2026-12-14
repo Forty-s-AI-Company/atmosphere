@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Clock,
   FileText,
+  Home,
   Loader2,
   LocateFixed,
   Move,
@@ -108,7 +109,8 @@ const createInitialFormState = (): ReportFormState => ({
     afterImg: '',
     beforePosition: '50% 50%',
     afterPosition: '50% 50%'
-  }
+  },
+  environmentPhotos: []
 });
 
 interface ImageUploadSlotProps {
@@ -457,6 +459,63 @@ export function ReportModal({
     }
   };
 
+  const handleAddEnvironmentFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    try {
+      const processed = await Promise.all(
+        files.map(async (file, idx) => {
+          const [dataUrl, exifInfo] = await Promise.all([
+            readAndCompressImage(file),
+            extractPhotoMetadata(file)
+          ]);
+          return {
+            photo: {
+              id: `env-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+              img: dataUrl,
+              position: '50% 50%',
+              caption: ''
+            },
+            exifInfo
+          };
+        })
+      );
+
+      setForm((prev) => {
+        let nextCity = prev.city;
+        let nextDistrict = prev.district;
+        let nextTestDate = prev.testDate;
+
+        for (const { exifInfo } of processed) {
+          if (exifInfo.testDate && !nextTestDate) {
+            nextTestDate = exifInfo.testDate;
+          }
+          if (exifInfo.location && !nextDistrict.trim()) {
+            nextCity = exifInfo.location.city;
+            nextDistrict = exifInfo.location.district;
+          }
+        }
+
+        return {
+          ...prev,
+          city: nextCity,
+          district: nextDistrict,
+          testDate: nextTestDate,
+          environmentPhotos: [
+            ...prev.environmentPhotos,
+            ...processed.map((p) => p.photo)
+          ]
+        };
+      });
+
+      onNotify(`🏠 已加入 ${processed.length} 張空間環境照`);
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : '空間照片處理失敗，請重新選擇'
+      );
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -736,7 +795,15 @@ export function ReportModal({
                     {[
                       { id: 'pm25_hcho' as const, label: '1. PM2.5 & 甲醛照' },
                       { id: 'pm03' as const, label: '2. PM0.3 粒子照' },
-                      { id: 'filter' as const, label: '3. 逸新濾網對比照' }
+                      { id: 'filter' as const, label: '3. 逸新濾網對比照' },
+                      {
+                        id: 'environment' as const,
+                        label: `4. 空間環境照${
+                          form.environmentPhotos.length > 0
+                            ? ` (${form.environmentPhotos.length})`
+                            : ''
+                        }`
+                      }
                     ].map((tab) => (
                       <button
                         key={tab.id}
@@ -989,6 +1056,125 @@ export function ReportModal({
                             }))
                           }
                         />
+                      </div>
+                    </div>
+                  )}
+
+                  {submitTab === 'environment' && (
+                    <div className="space-y-3">
+                      <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-amber-900 font-bold flex items-start gap-2">
+                        <Home className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span>
+                          若客戶僅近拍檢測儀螢幕，可在此上傳單純的室內空間或清淨機擺放環境照（可多張上傳、調整裁切與補充空間說明）。
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {form.environmentPhotos.map((envPhoto, idx) => (
+                          <div
+                            key={envPhoto.id}
+                            className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-black text-slate-800">
+                                空間環境照 #{idx + 1}
+                              </span>
+                            </div>
+                            <ImageUploadSlot
+                              imageUrl={envPhoto.img}
+                              imagePosition={envPhoto.position}
+                              uploadLabel="更換空間照片"
+                              previewTitle={
+                                envPhoto.caption.trim() ||
+                                `空間環境照 #${idx + 1}`
+                              }
+                              borderToneClass="border-slate-300"
+                              buttonToneClass="bg-slate-800 hover:bg-slate-900"
+                              onUploadFile={(file) =>
+                                handleImageUpload(file, (url) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    environmentPhotos:
+                                      prev.environmentPhotos.map((item) =>
+                                        item.id === envPhoto.id
+                                          ? { ...item, img: url }
+                                          : item
+                                      )
+                                  }))
+                                )
+                              }
+                              onZoom={() =>
+                                openFormZoom(envPhoto.img, 'environment')
+                              }
+                              onOpenCrop={() =>
+                                setCropTarget({
+                                  imageUrl: envPhoto.img,
+                                  position: envPhoto.position,
+                                  onApply: (pos) =>
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      environmentPhotos:
+                                        prev.environmentPhotos.map((item) =>
+                                          item.id === envPhoto.id
+                                            ? { ...item, position: pos }
+                                            : item
+                                        )
+                                    }))
+                                })
+                              }
+                              onClear={() =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  environmentPhotos:
+                                    prev.environmentPhotos.filter(
+                                      (item) => item.id !== envPhoto.id
+                                    )
+                                }))
+                              }
+                            />
+                            <input
+                              type="text"
+                              value={envPhoto.caption}
+                              onChange={(e) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  environmentPhotos: prev.environmentPhotos.map(
+                                    (item) =>
+                                      item.id === envPhoto.id
+                                        ? { ...item, caption: e.target.value }
+                                        : item
+                                  )
+                                }))
+                              }
+                              placeholder="照片說明（選填，例：客廳擺放位置）"
+                              className="w-full min-h-[38px] border border-slate-200 rounded-xl px-3 py-1.5 font-bold bg-white"
+                            />
+                          </div>
+                        ))}
+
+                        <label className="min-h-[176px] rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/40 hover:bg-amber-50 p-4 flex flex-col items-center justify-center gap-2 cursor-pointer transition text-center">
+                          <span className="w-11 h-11 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-xs">
+                            <Upload className="w-5 h-5" />
+                          </span>
+                          <span className="font-black text-slate-900">
+                            {form.environmentPhotos.length === 0
+                              ? '上傳空間環境照'
+                              : '＋ 再新增空間環境照'}
+                          </span>
+                          <span className="text-[11px] font-bold text-slate-500">
+                            可一次選取多張室內空間或擺放照片
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={(e) => {
+                              void handleAddEnvironmentFiles(e.target.files);
+                              e.target.value = '';
+                            }}
+                            className="hidden"
+                          />
+                        </label>
                       </div>
                     </div>
                   )}

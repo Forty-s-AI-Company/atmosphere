@@ -3,6 +3,7 @@ import type {
   AirPurifierCase,
   CaseFlags,
   ElapsedTimeInfo,
+  EnvironmentPhoto,
   FilterComparison,
   TestStage
 } from '../types/case';
@@ -10,6 +11,7 @@ import { getCurrentSessionToken } from './authService';
 
 interface DbFlagsPayload extends CaseFlags {
   _elapsedTime?: ElapsedTimeInfo;
+  _environmentPhotos?: EnvironmentPhoto[];
 }
 
 interface DbAirCaseRow {
@@ -32,7 +34,7 @@ interface DbAirCaseRow {
 }
 
 const mapDbRowToCase = (row: DbAirCaseRow): AirPurifierCase => {
-  const { _elapsedTime, ...cleanFlags } = row.flags ?? {
+  const { _elapsedTime, _environmentPhotos, ...cleanFlags } = row.flags ?? {
     filterIsNew: false,
     hasOdor: false,
     isPetOrAllergy: false
@@ -51,6 +53,9 @@ const mapDbRowToCase = (row: DbAirCaseRow): AirPurifierCase => {
     elapsedTime: _elapsedTime,
     stages: Array.isArray(row.stages) ? row.stages : [],
     filterComparison: row.filter_comparison ?? null,
+    environmentPhotos: Array.isArray(_environmentPhotos)
+      ? _environmentPhotos
+      : undefined,
     isDefaultSample: Boolean(row.is_default_sample),
     reporter:
       row.reporter_partner_id && row.reporter_name
@@ -67,7 +72,10 @@ const toCloudPayload = (item: AirPurifierCase) => ({
   ...item,
   flags: {
     ...item.flags,
-    ...(item.elapsedTime ? { _elapsedTime: item.elapsedTime } : {})
+    ...(item.elapsedTime ? { _elapsedTime: item.elapsedTime } : {}),
+    ...(item.environmentPhotos?.length
+      ? { _environmentPhotos: item.environmentPhotos }
+      : {})
   }
 });
 
@@ -161,10 +169,25 @@ const uploadCaseMedia = async (item: AirPurifierCase): Promise<AirPurifierCase> 
     };
   }
 
+  const uploadedEnvironmentPhotos = item.environmentPhotos?.length
+    ? await Promise.all(
+        item.environmentPhotos.map(async (photo, idx) => {
+          const uploadedImg = isUploadableRasterDataUrl(photo.img)
+            ? await uploadImageToStorage(photo.img, item.id, `env-${idx}`)
+            : photo.img;
+          return {
+            ...photo,
+            img: uploadedImg
+          };
+        })
+      )
+    : item.environmentPhotos;
+
   return {
     ...item,
     stages: uploadedStages,
-    filterComparison: uploadedFilter
+    filterComparison: uploadedFilter,
+    environmentPhotos: uploadedEnvironmentPhotos
   };
 };
 

@@ -6,6 +6,7 @@ import type {
   CaseLocation,
   CaseSummary,
   ElapsedTimeInfo,
+  EnvironmentPhoto,
   EvidenceTab,
   GallerySlide,
   ReportFormState,
@@ -141,30 +142,46 @@ export const deriveCaseSummary = (item: AirPurifierCase): CaseSummary => {
     beforeFormaldehyde: beforeStage?.metrics.formaldehyde ?? null,
     afterFormaldehyde: afterStage?.metrics.formaldehyde ?? null,
     cardBeforeImg:
-      resolvedBefore?.url ?? item.filterComparison?.beforeImg ?? '',
+      resolvedBefore?.url ??
+      item.filterComparison?.beforeImg ??
+      item.environmentPhotos?.[0]?.img ??
+      '',
     cardAfterImg:
-      resolvedAfter?.url ?? item.filterComparison?.afterImg ?? '',
+      resolvedAfter?.url ??
+      item.filterComparison?.afterImg ??
+      item.environmentPhotos?.[0]?.img ??
+      '',
     cardBeforePos:
       resolvedBefore?.pos ??
       item.filterComparison?.beforePosition ??
+      item.environmentPhotos?.[0]?.position ??
       DEFAULT_IMG_POS,
     cardAfterPos:
       resolvedAfter?.pos ??
       item.filterComparison?.afterPosition ??
+      item.environmentPhotos?.[0]?.position ??
       DEFAULT_IMG_POS
   };
 };
 
-/** 計算燈箱三個 Nav-Tab 的可用狀態 */
+/** 計算燈箱四個 Nav-Tab 的可用狀態 */
 export const getLightboxTabAvailability = (item: AirPurifierCase | null) => {
   if (!item) {
-    return { hasPm25: false, hasPm03: false, hasFilter: false };
+    return {
+      hasPm25: false,
+      hasPm03: false,
+      hasFilter: false,
+      hasEnvironment: false
+    };
   }
   return {
     hasPm25: item.stages.some((s) => Boolean(s.evidenceImages.pm25AndHcho)),
     hasPm03: item.stages.some((s) => Boolean(s.evidenceImages.pm03)),
     hasFilter: Boolean(
       item.filterComparison?.beforeImg && item.filterComparison?.afterImg
+    ),
+    hasEnvironment: Boolean(
+      item.environmentPhotos?.some((photo) => Boolean(photo.img))
     )
   };
 };
@@ -175,6 +192,7 @@ export const getFirstAvailableTab = (item: AirPurifierCase): EvidenceTab => {
   if (availability.hasPm25) return 'pm25_hcho';
   if (availability.hasPm03) return 'pm03';
   if (availability.hasFilter) return 'filter';
+  if (availability.hasEnvironment) return 'environment';
   return 'pm25_hcho';
 };
 
@@ -347,6 +365,15 @@ export const buildCaseFromForm = (
       }
     : undefined;
 
+  const environmentPhotos: EnvironmentPhoto[] = (form.environmentPhotos ?? [])
+    .filter((photo) => Boolean(photo.img))
+    .map((photo, idx) => ({
+      id: photo.id || `${caseId}-env-${idx}`,
+      img: photo.img,
+      position: photo.position || DEFAULT_IMG_POS,
+      caption: photo.caption.trim() || undefined
+    }));
+
   return {
     id: caseId,
     scenario: form.scenario,
@@ -367,6 +394,8 @@ export const buildCaseFromForm = (
           afterPosition: form.filterComparison.afterPosition || DEFAULT_IMG_POS
         }
       : null,
+    environmentPhotos:
+      environmentPhotos.length > 0 ? environmentPhotos : undefined,
     isDefaultSample: false,
     reporter: caseReporter
   };
@@ -431,7 +460,13 @@ export const caseToFormState = (item: AirPurifierCase): ReportFormState => {
       afterImg: item.filterComparison?.afterImg ?? '',
       beforePosition: item.filterComparison?.beforePosition ?? DEFAULT_IMG_POS,
       afterPosition: item.filterComparison?.afterPosition ?? DEFAULT_IMG_POS
-    }
+    },
+    environmentPhotos: (item.environmentPhotos ?? []).map((photo, idx) => ({
+      id: photo.id || `${item.id}-env-${idx}`,
+      img: photo.img,
+      position: photo.position ?? DEFAULT_IMG_POS,
+      caption: photo.caption ?? ''
+    }))
   };
 };
 
@@ -506,6 +541,17 @@ export const buildCaseGallerySlides = (item: AirPurifierCase): GallerySlide[] =>
     });
   }
 
+  for (const [idx, env] of (item.environmentPhotos ?? []).entries()) {
+    if (!env.img) continue;
+    slides.push({
+      src: env.img,
+      title: env.caption?.trim() || `空間環境照 #${idx + 1}`,
+      description: '現場空間環境紀錄',
+      category: 'environment',
+      stageLabel: '空間環境'
+    });
+  }
+
   return slides;
 };
 
@@ -570,6 +616,17 @@ export const buildFormGallerySlides = (form: ReportFormState): GallerySlide[] =>
       title: '逸新濾網 — 使用後（撕下衛生紙對比）',
       category: 'filter',
       stageLabel: '使用後'
+    });
+  }
+
+  for (const [idx, env] of (form.environmentPhotos ?? []).entries()) {
+    if (!env.img) continue;
+    slides.push({
+      src: env.img,
+      title: env.caption.trim() || `空間環境照 #${idx + 1}`,
+      description: '現場空間環境紀錄',
+      category: 'environment',
+      stageLabel: '空間環境'
     });
   }
 
