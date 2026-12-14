@@ -110,17 +110,18 @@ export const findStageByRole = (
   role: StageRole
 ): TestStage | undefined => stages.find((stage) => stage.role === role);
 
-const resolveStageBeforeImg = (stage?: TestStage) => {
-  if (stage?.evidenceImages.pm03) {
-    return {
-      url: stage.evidenceImages.pm03,
-      pos: stage.evidenceImages.pm03Position || DEFAULT_IMG_POS
-    };
-  }
+/** 優先使用 PM2.5 & 甲醛儀器實拍作為封面，無該照時再回退 PM0.3 計數器實拍 */
+const resolveStageCoverImg = (stage?: TestStage) => {
   if (stage?.evidenceImages.pm25AndHcho) {
     return {
       url: stage.evidenceImages.pm25AndHcho,
       pos: stage.evidenceImages.pm25AndHchoPosition || DEFAULT_IMG_POS
+    };
+  }
+  if (stage?.evidenceImages.pm03) {
+    return {
+      url: stage.evidenceImages.pm03,
+      pos: stage.evidenceImages.pm03Position || DEFAULT_IMG_POS
     };
   }
   return null;
@@ -134,8 +135,8 @@ export const deriveCaseSummary = (item: AirPurifierCase): CaseSummary => {
     findStageByRole(item.stages, 'amway_after') ??
     item.stages[item.stages.length - 1];
 
-  const resolvedBefore = resolveStageBeforeImg(beforeStage);
-  const resolvedAfter = resolveStageBeforeImg(afterStage);
+  const resolvedBefore = resolveStageCoverImg(beforeStage);
+  const resolvedAfter = resolveStageCoverImg(afterStage);
 
   return {
     fullLocation: formatLocation(item.location),
