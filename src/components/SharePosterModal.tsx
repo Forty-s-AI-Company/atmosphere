@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   Loader2,
-  QrCode,
   Share2,
   Sparkles,
   X
@@ -218,19 +217,14 @@ export function SharePosterModal({
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 bg-slate-100 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 bg-slate-100 space-y-2.5">
           {contact?.lineUrl ? (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-emerald-800 flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>
-                已嵌入「{contact.name}」與專屬永久 LINE QR Code（手機／平板點「下載圖片」後選「儲存影像」，或直接長按圖片即可存入相片）
-              </span>
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 text-center whitespace-nowrap truncate">
+              下載圖片 ➡️ 儲存影像，或長按圖片存入相片
             </div>
           ) : (
-            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-800">
-              {contact
-                ? `目前「${contact.name}」尚未設定 LINE 加好友連結，海報底部僅顯示暱稱；手機／平板點「下載圖片」選「儲存影像」或長按圖片即可存入相片。`
-                : '手機／平板點「下載圖片」選「儲存影像」或長按圖片即可存入相片（登入並設定 LINE 連結可嵌入永久 QR Code）。'}
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 text-center whitespace-nowrap truncate">
+              下載圖片 ➡️ 儲存影像（設 LINE 連結可附 QR）
             </div>
           )}
 
