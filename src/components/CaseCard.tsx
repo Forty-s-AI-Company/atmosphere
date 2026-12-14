@@ -12,8 +12,12 @@ import {
   ZoomIn
 } from 'lucide-react';
 import { AIR_QUALITY_THRESHOLDS } from '../constants/airQuality';
-import type { AirPurifierCase } from '../types/case';
-import { deriveCaseSummary, getCaseElapsedLabel } from '../utils/caseHelpers';
+import type { AirPurifierCase, ImageGalleryTarget } from '../types/case';
+import {
+  buildCaseGallerySlides,
+  deriveCaseSummary,
+  getCaseElapsedLabel
+} from '../utils/caseHelpers';
 
 interface CaseCardProps {
   item: AirPurifierCase;
@@ -23,7 +27,7 @@ interface CaseCardProps {
   onToggleSwap: (id: string) => void;
   onOpenLightbox: (item: AirPurifierCase) => void;
   onOpenNote: (item: AirPurifierCase) => void;
-  onZoomImage: (imageUrl: string, title: string) => void;
+  onZoomImage: (target: ImageGalleryTarget) => void;
   onEdit: (item: AirPurifierCase) => void;
   onDelete: (id: string) => void;
 }
@@ -349,7 +353,12 @@ export function CaseCard({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onZoomImage(activeCardImg, item.brandAlias);
+                  onZoomImage({
+                    slides: buildCaseGallerySlides(item),
+                    initialUrl: activeCardImg,
+                    initialCategory: 'all',
+                    title: item.brandAlias
+                  });
                 }}
                 aria-label="放大檢視完整圖片"
                 title="放大看全圖"

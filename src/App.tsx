@@ -21,7 +21,11 @@ import {
   normalizePartnerId
 } from './services/authService';
 import type { CaseReporter } from './types/auth';
-import type { AirPurifierCase, EvidenceTab } from './types/case';
+import type {
+  AirPurifierCase,
+  EvidenceTab,
+  ImageGalleryTarget
+} from './types/case';
 import { getFirstAvailableTab } from './utils/caseHelpers';
 
 const extractPartnerIdFromLocation = (): string | null => {
@@ -68,10 +72,7 @@ export default function App() {
   const [lightboxCase, setLightboxCase] = useState<AirPurifierCase | null>(null);
   const [lightboxTab, setLightboxTab] = useState<EvidenceTab>('pm25_hcho');
   const [noteCase, setNoteCase] = useState<AirPurifierCase | null>(null);
-  const [zoomedImage, setZoomedImage] = useState<{
-    url: string;
-    title: string;
-  } | null>(null);
+  const [zoomedImage, setZoomedImage] = useState<ImageGalleryTarget | null>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCase, setEditingCase] = useState<AirPurifierCase | null>(null);
@@ -164,8 +165,8 @@ export default function App() {
     setLightboxCase(item);
   };
 
-  const handleZoomImage = (url: string, title: string) => {
-    setZoomedImage({ url, title });
+  const handleZoomImage = (target: ImageGalleryTarget) => {
+    setZoomedImage(target);
   };
 
   const handleEditCase = (item: AirPurifierCase) => {
@@ -584,7 +585,9 @@ export default function App() {
 
       {zoomedImage && (
         <ImagePreviewModal
-          imageUrl={zoomedImage.url}
+          slides={zoomedImage.slides}
+          initialUrl={zoomedImage.initialUrl}
+          initialCategory={zoomedImage.initialCategory}
           title={zoomedImage.title}
           onClose={() => setZoomedImage(null)}
         />

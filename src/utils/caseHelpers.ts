@@ -7,6 +7,7 @@ import type {
   CaseSummary,
   ElapsedTimeInfo,
   EvidenceTab,
+  GallerySlide,
   ReportFormState,
   StageFormInput,
   StageRole,
@@ -432,4 +433,145 @@ export const caseToFormState = (item: AirPurifierCase): ReportFormState => {
       afterPosition: item.filterComparison?.afterPosition ?? DEFAULT_IMG_POS
     }
   };
+};
+
+const getCaseStageShortLabel = (
+  scenario: AirPurifierCase['scenario'],
+  role: StageRole,
+  fallbackBadge: string
+): string => {
+  if (scenario === 'amway_only') {
+    return role === 'amway_after' ? '過濾後' : '過濾前';
+  }
+  return fallbackBadge;
+};
+
+/** 組合單筆實測案例的所有分類相片，供全圖縮放與前後張切換 */
+export const buildCaseGallerySlides = (item: AirPurifierCase): GallerySlide[] => {
+  const slides: GallerySlide[] = [];
+
+  for (const stage of item.stages) {
+    const stageLabel = getCaseStageShortLabel(
+      item.scenario,
+      stage.role,
+      stage.badge
+    );
+
+    if (stage.evidenceImages.pm03) {
+      const desc =
+        stage.metrics.pm03 !== null
+          ? `PM0.3：${stage.metrics.pm03.toLocaleString()} 顆`
+          : undefined;
+      slides.push({
+        src: stage.evidenceImages.pm03,
+        title: `${stageLabel} — PM0.3 粒子實測`,
+        description: desc,
+        category: 'pm03',
+        stageLabel
+      });
+    }
+
+    if (stage.evidenceImages.pm25AndHcho) {
+      const metricParts: string[] = [];
+      if (stage.metrics.pm25 !== null) {
+        metricParts.push(`PM2.5：${stage.metrics.pm25} µg/m³`);
+      }
+      if (stage.metrics.formaldehyde !== null) {
+        metricParts.push(`甲醛：${stage.metrics.formaldehyde.toFixed(2)} mg/m³`);
+      }
+      slides.push({
+        src: stage.evidenceImages.pm25AndHcho,
+        title: `${stageLabel} — PM2.5 & 甲醛實測`,
+        description: metricParts.length > 0 ? metricParts.join(' ｜ ') : undefined,
+        category: 'pm25_hcho',
+        stageLabel
+      });
+    }
+  }
+
+  if (item.filterComparison?.beforeImg) {
+    slides.push({
+      src: item.filterComparison.beforeImg,
+      title: '逸新濾網實拍 — 使用前（衛生紙遮蔽）',
+      category: 'filter',
+      stageLabel: '使用前'
+    });
+  }
+  if (item.filterComparison?.afterImg) {
+    slides.push({
+      src: item.filterComparison.afterImg,
+      title: '逸新濾網實拍 — 使用後（撕下衛生紙對比）',
+      category: 'filter',
+      stageLabel: '使用後'
+    });
+  }
+
+  return slides;
+};
+
+/** 組合填報表單中已上傳的所有分類相片，供上傳階段／核對階段全圖縮放切換 */
+export const buildFormGallerySlides = (form: ReportFormState): GallerySlide[] => {
+  const slides: GallerySlide[] = [];
+  const roles: StageRole[] =
+    form.scenario === 'three_stage'
+      ? ['baseline', 'competitor_or_before', 'amway_after']
+      : ['competitor_or_before', 'amway_after'];
+
+  const roleLabels: Record<StageRole, string> = {
+    baseline: '無空清基準',
+    competitor_or_before: form.scenario === 'amway_only' ? '過濾前' : '他牌實測',
+    amway_after:
+      form.scenario === 'amway_only'
+        ? '過濾後'
+        : `安麗逸新 ${form.amwayModel} 過濾後`
+  };
+
+  for (const role of roles) {
+    const stage = form.stages[role];
+    const stageLabel = roleLabels[role];
+
+    if (stage.pm03Img) {
+      slides.push({
+        src: stage.pm03Img,
+        title: `${stageLabel} — PM0.3 粒子照`,
+        description: stage.pm03.trim() ? `PM0.3：${stage.pm03.trim()} 顆` : undefined,
+        category: 'pm03',
+        stageLabel
+      });
+    }
+
+    if (stage.pm25Img) {
+      const parts: string[] = [];
+      if (stage.pm25.trim()) parts.push(`PM2.5：${stage.pm25.trim()} µg/m³`);
+      if (stage.formaldehyde.trim()) {
+        parts.push(`甲醛：${stage.formaldehyde.trim()} mg/m³`);
+      }
+      slides.push({
+        src: stage.pm25Img,
+        title: `${stageLabel} — PM2.5 & 甲醛照`,
+        description: parts.length > 0 ? parts.join(' ｜ ') : undefined,
+        category: 'pm25_hcho',
+        stageLabel
+      });
+    }
+  }
+
+  if (form.filterComparison.beforeImg) {
+    slides.push({
+      src: form.filterComparison.beforeImg,
+      title: '逸新濾網 — 使用前（衛生紙遮蔽）',
+      category: 'filter',
+      stageLabel: '使用前'
+    });
+  }
+  if (form.filterComparison.afterImg) {
+    slides.push({
+      src: form.filterComparison.afterImg,
+      title: '逸新濾網 — 使用後（撕下衛生紙對比）',
+      category: 'filter',
+      stageLabel: '使用後'
+    });
+  }
+
+  return slides;
 };

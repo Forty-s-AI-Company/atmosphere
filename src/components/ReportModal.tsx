@@ -26,12 +26,15 @@ import type { PartnerProfile } from '../types/auth';
 import type {
   AirPurifierCase,
   EvidenceTab,
+  GalleryCategory,
+  ImageGalleryTarget,
   ReportFormState,
   StageFormInput,
   StageRole
 } from '../types/case';
 import {
   buildCaseFromForm,
+  buildFormGallerySlides,
   caseToFormState,
   formatElapsedDuration
 } from '../utils/caseHelpers';
@@ -51,7 +54,7 @@ interface ReportModalProps {
   currentPartner: PartnerProfile | null;
   editingCase?: AirPurifierCase | null;
   onSubmitCase: (saved: AirPurifierCase) => Promise<void>;
-  onZoomImage: (imageUrl: string, title: string) => void;
+  onZoomImage: (target: ImageGalleryTarget) => void;
   onNotify: (msg: string) => void;
   onClose: () => void;
 }
@@ -476,6 +479,17 @@ export function ReportModal({
 
   const isAmwayOnly = form.scenario === 'amway_only';
 
+  const openFormZoom = (url: string, category: GalleryCategory) => {
+    onZoomImage({
+      slides: buildFormGallerySlides(form),
+      initialUrl: url,
+      initialCategory: category,
+      title: isAmwayOnly
+        ? `安麗逸新 ${form.amwayModel}`
+        : form.brandAlias.trim() || '實測照片預覽'
+    });
+  };
+
   const handleSelectScenario = (scenario: ReportFormState['scenario']) => {
     setForm((prev) => {
       const crossedAmwayBoundary =
@@ -784,10 +798,7 @@ export function ReportModal({
                                 )
                               }
                               onZoom={() =>
-                                onZoomImage(
-                                  stageInput.pm25Img,
-                                  `${cfg.title} — PM2.5 & 甲醛`
-                                )
+                                openFormZoom(stageInput.pm25Img, 'pm25_hcho')
                               }
                               onOpenCrop={() =>
                                 setCropTarget({
@@ -850,10 +861,7 @@ export function ReportModal({
                                 )
                               }
                               onZoom={() =>
-                                onZoomImage(
-                                  stageInput.pm03Img,
-                                  `${cfg.title} — PM0.3`
-                                )
+                                openFormZoom(stageInput.pm03Img, 'pm03')
                               }
                               onOpenCrop={() =>
                                 setCropTarget({
@@ -898,9 +906,9 @@ export function ReportModal({
                             )
                           }
                           onZoom={() =>
-                            onZoomImage(
+                            openFormZoom(
                               form.filterComparison.beforeImg,
-                              '濾網使用前（衛生紙遮蔽）'
+                              'filter'
                             )
                           }
                           onOpenCrop={() =>
@@ -952,9 +960,9 @@ export function ReportModal({
                             )
                           }
                           onZoom={() =>
-                            onZoomImage(
+                            openFormZoom(
                               form.filterComparison.afterImg,
-                              '濾網使用後（撕下衛生紙對比）'
+                              'filter'
                             )
                           }
                           onOpenCrop={() =>
@@ -1015,10 +1023,7 @@ export function ReportModal({
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      onZoomImage(
-                                        stageInput.pm03Img,
-                                        `${cfg.title} — PM0.3 實拍參考`
-                                      )
+                                      openFormZoom(stageInput.pm03Img, 'pm03')
                                     }
                                     style={{
                                       backgroundImage: `url("${stageInput.pm03Img}")`,
@@ -1041,9 +1046,9 @@ export function ReportModal({
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      onZoomImage(
+                                      openFormZoom(
                                         stageInput.pm25Img,
-                                        `${cfg.title} — PM2.5 & 甲醛實拍參考`
+                                        'pm25_hcho'
                                       )
                                     }
                                     style={{

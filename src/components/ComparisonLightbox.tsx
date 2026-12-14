@@ -2,11 +2,13 @@ import { Camera, Filter, Layers, MapPin, Wind, X, ZoomIn } from 'lucide-react';
 import type {
   AirPurifierCase,
   EvidenceTab,
+  ImageGalleryTarget,
   StageStatus,
   TestScenario,
   TestStage
 } from '../types/case';
 import {
+  buildCaseGallerySlides,
   formatLocation,
   getLightboxTabAvailability
 } from '../utils/caseHelpers';
@@ -25,7 +27,7 @@ interface ComparisonLightboxProps {
   isPortraitView: boolean;
   isContainedInFrame: boolean;
   onChangeTab: (tab: EvidenceTab) => void;
-  onZoomImage: (imageUrl: string, title: string) => void;
+  onZoomImage: (target: ImageGalleryTarget) => void;
   onClose: () => void;
 }
 
@@ -35,7 +37,7 @@ interface StageImageBannerProps {
   badge: string;
   status: StageStatus;
   className?: string;
-  onZoomImage: (imageUrl: string, title: string) => void;
+  onZoomImage: (imageUrl: string) => void;
 }
 
 function StageImageBanner({
@@ -82,7 +84,7 @@ function StageImageBanner({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onZoomImage(imageUrl, badge);
+            onZoomImage(imageUrl);
           }}
           aria-label="放大看全圖"
           title="放大看全圖"
@@ -201,6 +203,15 @@ export function ComparisonLightbox({
   const availability = getLightboxTabAvailability(lightboxCase);
   const fullLocation = formatLocation(lightboxCase.location);
   const isThreeStage = lightboxCase.stages.length === 3;
+
+  const openCategoryZoom = (url: string, category: EvidenceTab) => {
+    onZoomImage({
+      slides: buildCaseGallerySlides(lightboxCase),
+      initialUrl: url,
+      initialCategory: category,
+      title: lightboxCase.brandAlias
+    });
+  };
 
   const stageGridClass = isPortraitView
     ? isThreeStage
@@ -373,7 +384,7 @@ export function ComparisonLightbox({
                         badge={stageBadge}
                         status={stage.status}
                         className="w-[45%] h-full shrink-0"
-                        onZoomImage={onZoomImage}
+                        onZoomImage={(url) => openCategoryZoom(url, 'pm25_hcho')}
                       />
 
                       <div className="flex-1 min-w-0 min-h-0 p-2 bg-white grid grid-rows-2 gap-1.5">
@@ -409,7 +420,7 @@ export function ComparisonLightbox({
                       badge={stageBadge}
                       status={stage.status}
                       className="flex-1 min-h-0 w-full"
-                      onZoomImage={onZoomImage}
+                      onZoomImage={(url) => openCategoryZoom(url, 'pm25_hcho')}
                     />
 
                     <div
@@ -475,7 +486,7 @@ export function ComparisonLightbox({
                         badge={stageBadge}
                         status={stage.status}
                         className="w-[48%] h-full shrink-0"
-                        onZoomImage={onZoomImage}
+                        onZoomImage={(url) => openCategoryZoom(url, 'pm03')}
                       />
 
                       <div className="flex-1 min-w-0 min-h-0 p-2 bg-white">
@@ -504,7 +515,7 @@ export function ComparisonLightbox({
                       badge={stageBadge}
                       status={stage.status}
                       className="flex-1 min-h-0 w-full"
-                      onZoomImage={onZoomImage}
+                      onZoomImage={(url) => openCategoryZoom(url, 'pm03')}
                     />
 
                     <div
@@ -549,9 +560,9 @@ export function ComparisonLightbox({
                   <button
                     type="button"
                     onClick={() =>
-                      onZoomImage(
+                      openCategoryZoom(
                         lightboxCase.filterComparison!.beforeImg,
-                        '使用前（邊角貼衛生紙遮蔽）'
+                        'filter'
                       )
                     }
                     aria-label="放大看全圖"
@@ -577,9 +588,9 @@ export function ComparisonLightbox({
                   <button
                     type="button"
                     onClick={() =>
-                      onZoomImage(
+                      openCategoryZoom(
                         lightboxCase.filterComparison!.afterImg,
-                        '使用後（撕下衛生紙對比）'
+                        'filter'
                       )
                     }
                     aria-label="放大看全圖"

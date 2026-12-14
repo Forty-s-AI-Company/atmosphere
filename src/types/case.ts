@@ -12,6 +12,26 @@ export type StageStatus = 'baseline' | 'danger' | 'safe';
 /** 燈箱與填報的分頁類別 */
 export type EvidenceTab = 'pm25_hcho' | 'pm03' | 'filter';
 
+/** 全圖放大檢視分類 */
+export type GalleryCategory = 'all' | EvidenceTab;
+
+/** 全圖放大相簿單張投影片 */
+export interface GallerySlide {
+  src: string;
+  title: string;
+  description?: string;
+  category: EvidenceTab;
+  stageLabel: string;
+}
+
+/** 開啟全圖檢視的資料封包 */
+export interface ImageGalleryTarget {
+  slides: GallerySlide[];
+  initialUrl: string;
+  initialCategory?: GalleryCategory;
+  title?: string;
+}
+
 /** 裝置預覽模式 */
 export type ViewportMode = 'auto' | 'mobile' | 'tablet' | 'laptop' | 'desktop';
 
