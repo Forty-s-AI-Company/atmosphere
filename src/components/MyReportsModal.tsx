@@ -15,6 +15,7 @@ import { deriveCaseSummary } from '../utils/caseHelpers';
 
 interface MyReportsModalProps {
   currentPartner: PartnerProfile;
+  isAdmin?: boolean;
   myCases: AirPurifierCase[];
   isContainedInFrame: boolean;
   onViewCase: (item: AirPurifierCase) => void;
@@ -26,6 +27,7 @@ interface MyReportsModalProps {
 
 export function MyReportsModal({
   currentPartner,
+  isAdmin = false,
   myCases,
   isContainedInFrame,
   onViewCase,
@@ -63,8 +65,17 @@ export function MyReportsModal({
           <div className="flex items-center gap-2 min-w-0">
             <ClipboardList className="w-4 h-4 text-sky-400 shrink-0" />
             <div className="min-w-0">
-              <div className="text-sm font-black truncate">
-                我的實測上傳紀錄（{myCases.length} 筆）
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-sm font-black truncate">
+                  {isAdmin
+                    ? `全站實測紀錄管理（${myCases.length} 筆）`
+                    : `我的實測上傳紀錄（${myCases.length} 筆）`}
+                </span>
+                {isAdmin && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black shrink-0">
+                    管理員
+                  </span>
+                )}
               </div>
               <div className="text-[11px] text-slate-300 truncate">
                 {currentPartner.name} ・ 編號 {currentPartner.partnerId}
@@ -100,7 +111,9 @@ export function MyReportsModal({
           {myCases.length === 0 ? (
             <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center space-y-3">
               <p className="text-slate-600 font-bold">
-                您目前尚未上傳任何實測數據紀錄
+                {isAdmin
+                  ? '目前尚無可管理的實測上傳紀錄'
+                  : '您目前尚未上傳任何實測數據紀錄'}
               </p>
               <button
                 type="button"
@@ -150,6 +163,11 @@ export function MyReportsModal({
                         <span className="text-[11px] text-slate-400 font-mono">
                           {item.testDate}
                         </span>
+                        {isAdmin && item.reporter && (
+                          <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-extrabold">
+                            回報：{item.reporter.name}（{item.reporter.partnerId}）
+                          </span>
+                        )}
                       </div>
 
                       <div className="font-black text-slate-900 text-sm truncate">

@@ -30,6 +30,7 @@ interface SettingsModalProps {
   isContainedInFrame: boolean;
   cloudReady: boolean;
   currentPartner: PartnerProfile | null;
+  isAdmin?: boolean;
   myReportCount: number;
   onOpenMyReports: () => void;
   onOpenAuth: (tab: AuthTab) => void;
@@ -59,6 +60,7 @@ export function SettingsModal({
   isContainedInFrame,
   cloudReady,
   currentPartner,
+  isAdmin = false,
   myReportCount,
   onOpenMyReports,
   onOpenAuth,
@@ -146,6 +148,11 @@ export function SettingsModal({
                         <span className="px-1.5 py-0.5 rounded bg-white text-emerald-700 border border-emerald-200 text-[10px] font-mono">
                           {currentPartner.partnerId}
                         </span>
+                        {isAdmin && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black shrink-0">
+                            管理員
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-emerald-700 mt-0.5 truncate">
                         {currentPartner.lineUrl
@@ -181,7 +188,11 @@ export function SettingsModal({
                       className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-sky-800 border border-emerald-200 font-black flex items-center justify-center gap-1.5 transition"
                     >
                       <ClipboardList className="w-3.5 h-3.5 text-sky-600" />
-                      <span>我的紀錄（{myReportCount} 筆）</span>
+                      <span>
+                        {isAdmin
+                          ? `全站紀錄管理（${myReportCount} 筆）`
+                          : `我的紀錄（${myReportCount} 筆）`}
+                      </span>
                     </button>
                   </div>
 
@@ -229,7 +240,7 @@ export function SettingsModal({
               ) : (
                 <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2">
                   <div className="text-slate-600 font-bold">
-                    尚未登入夥伴帳號（登入後可取得專屬分享連結與上傳紀錄）
+                    目前為訪客瀏覽模式（僅可查看基本對比數據；登入後可查看實測備註、新增回報與取得專屬分享連結）
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button

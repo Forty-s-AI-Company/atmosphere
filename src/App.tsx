@@ -28,6 +28,10 @@ import type {
 } from './types/case';
 import { getFirstAvailableTab } from './utils/caseHelpers';
 
+const GUEST_SESSION_KEY = 'air_purifier_guest_acknowledged_v1';
+const INITIAL_AUTH_NOTICE =
+  '歡迎進入空氣清淨機實測資料庫！請登入夥伴帳號以使用完整功能，或點選下方「訪客瀏覽」直接觀看實測紀錄';
+
 const extractPartnerIdFromLocation = (): string | null => {
   if (typeof window === 'undefined') return null;
 
@@ -78,12 +82,40 @@ export default function App() {
   const [editingCase, setEditingCase] = useState<AirPurifierCase | null>(null);
   const [showMyReportsModal, setShowMyReportsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authInitialTab, setAuthInitialTab] = useState<AuthTab>('register');
-  const [authPromptNotice, setAuthPromptNotice] = useState('');
+  const [showAuthModal, setShowAuthModal] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      !partnerAuth.currentPartner &&
+      !window.sessionStorage.getItem(GUEST_SESSION_KEY)
+    );
+  });
+  const [authInitialTab, setAuthInitialTab] = useState<AuthTab>('login');
+  const [authPromptNotice, setAuthPromptNotice] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return !partnerAuth.currentPartner &&
+      !window.sessionStorage.getItem(GUEST_SESSION_KEY)
+      ? INITIAL_AUTH_NOTICE
+      : '';
+  });
   const [pendingAddAfterAuth, setPendingAddAfterAuth] = useState(false);
+  const [pendingNoteCaseAfterAuth, setPendingNoteCaseAfterAuth] =
+    useState<AirPurifierCase | null>(null);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // 若未登入且尚未於本次工作階段點選訪客瀏覽，提醒夥伴登入或選擇訪客身分
+  useEffect(() => {
+    if (partnerAuth.currentPartner) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.sessionStorage.getItem(GUEST_SESSION_KEY)
+    ) {
+      return;
+    }
+    setAuthInitialTab('login');
+    setAuthPromptNotice(INITIAL_AUTH_NOTICE);
+    setShowAuthModal(true);
+  }, [partnerAuth.currentPartner]);
 
   // 若已登入且目前網址尚未帶 ID，自動將網址補上 /{partnerId}
   useEffect(() => {
@@ -143,15 +175,16 @@ export default function App() {
     const partnerId = partnerAuth.currentPartner?.partnerId;
     if (!partnerId) return [];
     return airCases.cases
-      .filter(
-        (item) =>
-          !item.isDefaultSample && item.reporter?.partnerId === partnerId
-      )
+      .filter((item) => {
+        if (item.isDefaultSample) return false;
+        if (partnerAuth.isAdmin) return true;
+        return item.reporter?.partnerId === partnerId;
+      })
       .sort(
         (a, b) =>
           new Date(b.testDate).getTime() - new Date(a.testDate).getTime()
       );
-  }, [airCases.cases, partnerAuth.currentPartner]);
+  }, [airCases.cases, partnerAuth.currentPartner, partnerAuth.isAdmin]);
 
   const handleToggleSwap = (id: string) => {
     setSwappedCards((prev) => ({
@@ -192,12 +225,36 @@ export default function App() {
     }
   };
 
+  const handleOpenNote = (item: AirPurifierCase) => {
+    if (partnerAuth.isAuthenticated) {
+      setNoteCase(item);
+      return;
+    }
+    setPendingAddAfterAuth(false);
+    setPendingNoteCaseAfterAuth(item);
+    setAuthInitialTab('login');
+    setAuthPromptNotice('請先登入夥伴帳號，即可查看現場筆記與詳細時間紀錄');
+    setShowAuthModal(true);
+  };
+
+  const handleContinueAsGuest = () => {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(GUEST_SESSION_KEY, '1');
+    }
+    setShowAuthModal(false);
+    setPendingAddAfterAuth(false);
+    setPendingNoteCaseAfterAuth(null);
+    setAuthPromptNotice('');
+    showToast('👀 目前為訪客瀏覽模式（部分功能需登入夥伴帳號）');
+  };
+
   const handleClickAdd = () => {
     setEditingCase(null);
     if (partnerAuth.isAuthenticated) {
       setShowAddModal(true);
       return;
     }
+    setPendingNoteCaseAfterAuth(null);
     setPendingAddAfterAuth(true);
     setAuthPromptNotice('請先登入或註冊夥伴帳號，即可發布實測紀錄');
     setAuthInitialTab(
@@ -208,6 +265,7 @@ export default function App() {
 
   const handleOpenAuthFromSettings = (tab: AuthTab) => {
     setPendingAddAfterAuth(false);
+    setPendingNoteCaseAfterAuth(null);
     setAuthPromptNotice('');
     setAuthInitialTab(tab);
     setShowAuthModal(true);
@@ -255,6 +313,7 @@ export default function App() {
       isContainedInFrame={isFrameVisible}
       cloudReady={airCases.cloudReady}
       currentPartner={partnerAuth.currentPartner}
+      isAdmin={partnerAuth.isAdmin}
       myReportCount={myUploadedCases.length}
       onOpenMyReports={() => setShowMyReportsModal(true)}
       onOpenAuth={handleOpenAuthFromSettings}
@@ -276,6 +335,9 @@ export default function App() {
       onCopyShareLink={handleCopyShareLink}
       onLogout={async () => {
         const prevId = partnerAuth.currentPartner?.partnerId;
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.setItem(GUEST_SESSION_KEY, '1');
+        }
         await partnerAuth.logout();
         setShowMyReportsModal(false);
         if (prevId && urlPartnerId === prevId) {
@@ -283,7 +345,7 @@ export default function App() {
           setUrlPartnerId(null);
           setSharedPartnerContact(null);
         }
-        showToast('👋 已登出夥伴帳號');
+        showToast('👋 已登出夥伴帳號，目前切換為訪客瀏覽模式');
       }}
       onSelectViewport={(mode) => {
         viewport.selectViewport(mode);
@@ -305,6 +367,7 @@ export default function App() {
     showMyReportsModal && partnerAuth.currentPartner && (
       <MyReportsModal
         currentPartner={partnerAuth.currentPartner}
+        isAdmin={partnerAuth.isAdmin}
         myCases={myUploadedCases}
         isContainedInFrame={isFrameVisible}
         onViewCase={(item) => handleOpenLightbox(item)}
@@ -323,6 +386,9 @@ export default function App() {
       onRegister={partnerAuth.register}
       onLogin={partnerAuth.login}
       onSuccess={(profile, mode) => {
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.removeItem(GUEST_SESSION_KEY);
+        }
         setShowAuthModal(false);
         setAuthPromptNotice('');
         syncBrowserUrlPartnerId(profile.partnerId);
@@ -341,11 +407,19 @@ export default function App() {
           setPendingAddAfterAuth(false);
           setEditingCase(null);
           setShowAddModal(true);
+        } else if (pendingNoteCaseAfterAuth) {
+          const targetCase = pendingNoteCaseAfterAuth;
+          setPendingNoteCaseAfterAuth(null);
+          setNoteCase(targetCase);
         }
       }}
+      onContinueAsGuest={
+        !partnerAuth.isAuthenticated ? handleContinueAsGuest : undefined
+      }
       onClose={() => {
         setShowAuthModal(false);
         setPendingAddAfterAuth(false);
+        setPendingNoteCaseAfterAuth(null);
         setAuthPromptNotice('');
       }}
     />
@@ -412,7 +486,9 @@ export default function App() {
               activeFilterCount={airCases.activeFilterCount}
               forceLandscape={viewport.forceLandscape}
               currentPartner={partnerAuth.currentPartner}
+              isAdmin={partnerAuth.isAdmin}
               myReportCount={myUploadedCases.length}
+              onOpenAuth={() => handleOpenAuthFromSettings('login')}
               onOpenMyReports={() => {
                 setMenuOpen(false);
                 setShowMyReportsModal(true);
@@ -449,7 +525,9 @@ export default function App() {
                   <HeaderMenuPopover
                     activeLineContact={activeLineContact}
                     currentPartner={partnerAuth.currentPartner}
+                    isAdmin={partnerAuth.isAdmin}
                     onAddReport={handleClickAdd}
+                    onOpenAuth={() => handleOpenAuthFromSettings('login')}
                     onOpenSettings={() => setShowSettingsModal(true)}
                     onClose={() => setMenuOpen(false)}
                   />
@@ -516,16 +594,20 @@ export default function App() {
                           item.reporter?.partnerId ===
                             partnerAuth.currentPartner.partnerId
                       );
+                      const canManageCase =
+                        !item.isDefaultSample &&
+                        (partnerAuth.isAdmin || isOwner);
                       return (
                         <CaseCard
                           key={item.id}
                           item={item}
                           isSwapped={Boolean(swappedCards[item.id])}
                           isPortraitView={viewport.isPortraitView}
-                          canManage={!item.isDefaultSample && isOwner}
+                          canManage={canManageCase}
+                          canViewNotes={partnerAuth.isAuthenticated}
                           onToggleSwap={handleToggleSwap}
                           onOpenLightbox={handleOpenLightbox}
-                          onOpenNote={(target) => setNoteCase(target)}
+                          onOpenNote={handleOpenNote}
                           onZoomImage={handleZoomImage}
                           onEdit={handleEditCase}
                           onDelete={handleDeleteCase}

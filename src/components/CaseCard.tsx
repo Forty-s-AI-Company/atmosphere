@@ -5,6 +5,7 @@ import {
   Camera,
   Clock,
   FileText,
+  Lock,
   MapPin,
   Pencil,
   ShieldCheck,
@@ -24,6 +25,7 @@ interface CaseCardProps {
   isSwapped: boolean;
   isPortraitView: boolean;
   canManage: boolean;
+  canViewNotes?: boolean;
   onToggleSwap: (id: string) => void;
   onOpenLightbox: (item: AirPurifierCase) => void;
   onOpenNote: (item: AirPurifierCase) => void;
@@ -147,6 +149,7 @@ export function CaseCard({
   isSwapped,
   isPortraitView,
   canManage,
+  canViewNotes = true,
   onToggleSwap,
   onOpenLightbox,
   onOpenNote,
@@ -458,10 +461,15 @@ export function CaseCard({
               type="button"
               onClick={() => onOpenNote(item)}
               aria-label="查看實測備註"
-              title="查看現場筆記與備註"
-              className="min-h-[36px] lg:min-h-[42px] px-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0 transition"
+              title={
+                canViewNotes
+                  ? '查看現場筆記與備註'
+                  : '登入夥伴帳號後可查看實測備註'
+              }
+              className="min-h-[36px] lg:min-h-[42px] px-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center justify-center gap-0.5 shrink-0 transition"
             >
               <FileText className="w-4 h-4" />
+              {!canViewNotes && <Lock className="w-3 h-3 opacity-75" />}
             </button>
           </div>
         </div>

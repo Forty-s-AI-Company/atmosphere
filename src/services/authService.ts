@@ -19,9 +19,21 @@ interface StoredSession {
   sessionToken: string | null;
 }
 
+export const ADMIN_PARTNER_ID = 'ADMIN';
+
 /** 正規化夥伴編號 */
 export const normalizePartnerId = (raw: string): string =>
   raw.trim().toUpperCase();
+
+/** 判斷是否為系統管理者帳號（admin） */
+export const isAdminPartner = (
+  partnerOrId: Pick<PartnerProfile, 'partnerId'> | string | null | undefined
+): boolean => {
+  if (!partnerOrId) return false;
+  const rawId =
+    typeof partnerOrId === 'string' ? partnerOrId : partnerOrId.partnerId;
+  return normalizePartnerId(rawId) === ADMIN_PARTNER_ID;
+};
 
 /** 驗證 LINE 加好友連結（僅允許 http/https，防範 javascript: XSS） */
 export const sanitizeOptionalLineUrl = (raw: string): string | null => {

@@ -1,4 +1,4 @@
-import { Plus, Settings, X } from 'lucide-react';
+import { LogIn, Plus, Settings, X } from 'lucide-react';
 import type { CaseReporter, PartnerProfile } from '../types/auth';
 
 function LineBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
@@ -17,7 +17,9 @@ function LineBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
 interface HeaderMenuPopoverProps {
   activeLineContact: CaseReporter | null;
   currentPartner: PartnerProfile | null;
+  isAdmin?: boolean;
   onAddReport: () => void;
+  onOpenAuth: () => void;
   onOpenSettings: () => void;
   onClose: () => void;
 }
@@ -28,7 +30,9 @@ interface HeaderMenuPopoverProps {
 export function HeaderMenuPopover({
   activeLineContact,
   currentPartner,
+  isAdmin = false,
   onAddReport,
+  onOpenAuth,
   onOpenSettings,
   onClose
 }: HeaderMenuPopoverProps) {
@@ -44,11 +48,18 @@ export function HeaderMenuPopover({
         className="absolute top-14 right-3 w-64 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-4.5rem)] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-2.5 z-40 space-y-2"
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-1 pb-1.5">
-          <span className="text-xs font-black text-slate-900 truncate">
-            {currentPartner
-              ? `${currentPartner.name}（${currentPartner.partnerId}）`
-              : '功能選單'}
-          </span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs font-black text-slate-900 truncate">
+              {currentPartner
+                ? `${currentPartner.name}（${currentPartner.partnerId}）`
+                : '訪客瀏覽模式'}
+            </span>
+            {isAdmin && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black shrink-0">
+                管理員
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -98,14 +109,43 @@ export function HeaderMenuPopover({
               <Plus className="w-5 h-5 stroke-[2.75]" />
             </span>
             <span className="min-w-0 flex-1 text-left">
-              <span className="block text-xs font-black text-slate-900">
-                新增實測回報
+              <span className="flex items-center gap-1.5 text-xs font-black text-slate-900">
+                <span>新增實測回報</span>
+                {!currentPartner && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black">
+                    需登入
+                  </span>
+                )}
               </span>
               <span className="block text-[11px] font-bold text-emerald-700">
                 上傳儀器照與實測數據
               </span>
             </span>
           </button>
+
+          {!currentPartner && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenAuth();
+              }}
+              aria-label="夥伴登入或註冊"
+              className="w-full px-2.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-[0.99] border border-sky-200 flex items-center gap-2.5 transition"
+            >
+              <span className="w-9 h-9 rounded-full bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <LogIn className="w-4 h-4" />
+              </span>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block text-xs font-black text-slate-900">
+                  夥伴登入 / 註冊
+                </span>
+                <span className="block text-[11px] font-bold text-sky-700">
+                  解鎖備註檢視、回報與管理
+                </span>
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

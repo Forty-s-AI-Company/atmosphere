@@ -5,6 +5,7 @@ import {
   HelpCircle,
   KeyRound,
   LogIn,
+  User,
   UserPlus,
   X
 } from 'lucide-react';
@@ -24,6 +25,7 @@ interface AuthModalProps {
   onRegister: (input: RegisterPartnerInput) => Promise<PartnerProfile>;
   onLogin: (input: LoginPartnerInput) => Promise<PartnerProfile>;
   onSuccess: (profile: PartnerProfile, mode: AuthTab) => void;
+  onContinueAsGuest?: () => void;
   onClose: () => void;
 }
 
@@ -34,6 +36,7 @@ export function AuthModal({
   onRegister,
   onLogin,
   onSuccess,
+  onContinueAsGuest,
   onClose
 }: AuthModalProps) {
   const [activeTab, setActiveTab] = useState<AuthTab>(initialTab);
@@ -92,10 +95,18 @@ export function AuthModal({
     }
   };
 
+  const handleDismiss = () => {
+    if (onContinueAsGuest) {
+      onContinueAsGuest();
+      return;
+    }
+    onClose();
+  };
+
   return (
     <>
       <div
-        onClick={onClose}
+        onClick={handleDismiss}
         className={`${
           isContainedInFrame ? 'absolute inset-0' : 'fixed inset-0'
         } z-[88] bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-2.5 sm:p-4`}
@@ -112,7 +123,7 @@ export function AuthModal({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleDismiss}
               aria-label="關閉帳號視窗"
               className="p-1.5 rounded-full hover:bg-slate-800 text-slate-300 transition"
             >
@@ -357,36 +368,51 @@ export function AuthModal({
             )}
           </div>
 
-          <div className="shrink-0 px-4 py-2.5 border-t border-slate-100 bg-white flex gap-2 text-xs">
-            <button
-              type="submit"
-              form={
-                activeTab === 'register'
-                  ? 'auth-register-form'
-                  : 'auth-login-form'
-              }
-              disabled={isSubmitting}
-              className={`flex-1 min-h-[40px] rounded-xl disabled:opacity-60 text-white font-black transition shadow-xs ${
-                activeTab === 'register'
-                  ? 'bg-emerald-600 hover:bg-emerald-700'
-                  : 'bg-slate-900 hover:bg-slate-800'
-              }`}
-            >
-              {isSubmitting
-                ? activeTab === 'register'
-                  ? '送出註冊中...'
-                  : '登入中...'
-                : activeTab === 'register'
-                ? '送出註冊並登入'
-                : '登入夥伴帳號'}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[40px] px-4 rounded-xl border border-slate-200 font-bold text-slate-600"
-            >
-              取消
-            </button>
+          <div className="shrink-0 px-4 py-2.5 border-t border-slate-100 bg-white space-y-2 text-xs">
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                form={
+                  activeTab === 'register'
+                    ? 'auth-register-form'
+                    : 'auth-login-form'
+                }
+                disabled={isSubmitting}
+                className={`flex-1 min-h-[40px] rounded-xl disabled:opacity-60 text-white font-black transition shadow-xs ${
+                  activeTab === 'register'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-slate-900 hover:bg-slate-800'
+                }`}
+              >
+                {isSubmitting
+                  ? activeTab === 'register'
+                    ? '送出註冊中...'
+                    : '登入中...'
+                  : activeTab === 'register'
+                  ? '送出註冊並登入'
+                  : '登入夥伴帳號'}
+              </button>
+              {!onContinueAsGuest && (
+                <button
+                  type="button"
+                  onClick={handleDismiss}
+                  className="min-h-[40px] px-4 rounded-xl border border-slate-200 font-bold text-slate-600"
+                >
+                  取消
+                </button>
+              )}
+            </div>
+
+            {onContinueAsGuest && (
+              <button
+                type="button"
+                onClick={onContinueAsGuest}
+                className="w-full min-h-[38px] px-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-extrabold flex items-center justify-center gap-1.5 transition"
+              >
+                <User className="w-3.5 h-3.5 text-slate-500" />
+                <span>訪客瀏覽（無須登入・部分功能受限）</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

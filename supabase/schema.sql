@@ -283,7 +283,7 @@ begin
 end;
 $$;
 
--- 9. 安全 RPC：刪除本人發布的實測案例
+-- 9. 安全 RPC：刪除本人發布（或 ADMIN 管理員刪除全站）的實測案例
 create or replace function public.delete_air_case(
   p_token text,
   p_case_id text
@@ -308,15 +308,18 @@ begin
 
   delete from public.air_cases
   where id = p_case_id
-    and reporter_partner_id = v_partner_id
-    and is_default_sample = false;
+    and is_default_sample = false
+    and (
+      reporter_partner_id = v_partner_id
+      or upper(v_partner_id) = 'ADMIN'
+    );
 
   get diagnostics v_deleted_count = row_count;
   return v_deleted_count > 0;
 end;
 $$;
 
--- 9.5 安全 RPC：編輯本人發布的實測案例
+-- 9.5 安全 RPC：編輯本人發布（或 ADMIN 管理員編輯全站並保留原回報者資訊）的實測案例
 create or replace function public.update_air_case(
   p_token text,
   p_case_id text,
@@ -354,11 +357,20 @@ begin
     test_date = coalesce((p_case->>'testDate')::date, test_date),
     stages = coalesce(p_case->'stages', '[]'::jsonb),
     filter_comparison = p_case->'filterComparison',
-    reporter_name = v_partner.name,
-    reporter_line_url = v_partner.line_url
+    reporter_name = case
+      when reporter_partner_id = v_partner.partner_id then v_partner.name
+      else reporter_name
+    end,
+    reporter_line_url = case
+      when reporter_partner_id = v_partner.partner_id then v_partner.line_url
+      else reporter_line_url
+    end
   where id = p_case_id
-    and reporter_partner_id = v_partner.partner_id
     and is_default_sample = false
+    and (
+      reporter_partner_id = v_partner.partner_id
+      or upper(v_partner.partner_id) = 'ADMIN'
+    )
   returning * into v_updated;
 
   if not found then

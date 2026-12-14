@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   getCurrentPartnerSession,
   hasAnyRegisteredPartner,
+  isAdminPartner,
   loginPartner,
   logoutPartner,
   registerPartner,
@@ -59,6 +60,7 @@ export function usePartnerAuth() {
   return {
     currentPartner,
     isAuthenticated: currentPartner !== null,
+    isAdmin: isAdminPartner(currentPartner),
     hasRegisteredAccounts: hasAnyRegisteredPartner,
     register,
     login,

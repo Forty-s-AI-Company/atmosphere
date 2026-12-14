@@ -2,6 +2,7 @@ import {
   Activity,
   ChevronDown,
   ClipboardList,
+  LogIn,
   Menu,
   SlidersHorizontal,
   X
@@ -17,7 +18,9 @@ interface AppHeaderProps {
   activeFilterCount: number;
   forceLandscape: boolean;
   currentPartner: PartnerProfile | null;
+  isAdmin?: boolean;
   myReportCount: number;
+  onOpenAuth: () => void;
   onOpenMyReports: () => void;
   onToggleFilterPopover: () => void;
   onToggleMenu: () => void;
@@ -34,7 +37,9 @@ export function AppHeader({
   activeFilterCount,
   forceLandscape,
   currentPartner,
+  isAdmin = false,
   myReportCount,
+  onOpenAuth,
   onOpenMyReports,
   onToggleFilterPopover,
   onToggleMenu,
@@ -55,19 +60,44 @@ export function AppHeader({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {currentPartner && (
+        {currentPartner ? (
           <button
             type="button"
             onClick={onOpenMyReports}
-            title="管理我的實測上傳紀錄"
-            className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold flex items-center gap-1 shadow-xs transition"
+            title={isAdmin ? '系統管理員：管理全站實測紀錄' : '管理我的實測上傳紀錄'}
+            className={`min-h-[36px] px-2.5 py-1.5 rounded-xl border text-xs font-extrabold flex items-center gap-1 shadow-xs transition ${
+              isAdmin
+                ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'
+            }`}
           >
-            <ClipboardList className="w-3.5 h-3.5 shrink-0 text-sky-600" />
-            <span className="hidden sm:inline">我的上傳</span>
-            <span className="sm:hidden">我的</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-black leading-none">
+            <ClipboardList
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isAdmin ? 'text-amber-700' : 'text-sky-600'
+              }`}
+            />
+            <span className="hidden sm:inline">
+              {isAdmin ? '全站管理' : '我的上傳'}
+            </span>
+            <span className="sm:hidden">{isAdmin ? '管理' : '我的'}</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-white text-[10px] font-black leading-none ${
+                isAdmin ? 'bg-amber-600' : 'bg-sky-600'
+              }`}
+            >
               {myReportCount}
             </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            title="登入夥伴帳號或切換身分"
+            className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center gap-1 shadow-xs transition"
+          >
+            <LogIn className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span className="hidden sm:inline">夥伴登入</span>
+            <span className="sm:hidden">登入</span>
           </button>
         )}
 
