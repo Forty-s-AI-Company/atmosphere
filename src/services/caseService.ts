@@ -8,6 +8,7 @@ import type {
   TestStage
 } from '../types/case';
 import { getCurrentSessionToken } from './authService';
+import { stripBrandPrefix } from '../utils/caseHelpers';
 
 interface DbFlagsPayload extends CaseFlags {
   _elapsedTime?: ElapsedTimeInfo;
@@ -44,14 +45,20 @@ const mapDbRowToCase = (row: DbAirCaseRow): AirPurifierCase => {
     id: row.id,
     scenario: row.scenario,
     location: { city: row.city, district: row.district },
-    brandAlias: row.brand_alias,
+    brandAlias: stripBrandPrefix(row.brand_alias),
     filterAge: (row.filter_age ?? '').trim(),
     odorDescription: row.odor_description,
     flags: cleanFlags,
     tags: Array.isArray(row.tags) ? row.tags : [],
     testDate: row.test_date,
     elapsedTime: _elapsedTime,
-    stages: Array.isArray(row.stages) ? row.stages : [],
+    stages: Array.isArray(row.stages)
+      ? row.stages.map((stage) => ({
+          ...stage,
+          badge: stripBrandPrefix(stage.badge ?? ''),
+          caption: stripBrandPrefix(stage.caption ?? '')
+        }))
+      : [],
     filterComparison: row.filter_comparison ?? null,
     environmentPhotos: Array.isArray(_environmentPhotos)
       ? _environmentPhotos

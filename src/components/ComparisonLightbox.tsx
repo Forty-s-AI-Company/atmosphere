@@ -10,14 +10,15 @@ import type {
 import {
   buildCaseGallerySlides,
   formatLocation,
-  getLightboxTabAvailability
+  getLightboxTabAvailability,
+  stripBrandPrefix
 } from '../utils/caseHelpers';
 
 const resolveStageBadge = (scenario: TestScenario, stage: TestStage): string => {
   if (scenario === 'amway_only') {
     return stage.role === 'amway_after' ? '過濾後' : '過濾前';
   }
-  return stage.badge;
+  return stripBrandPrefix(stage.badge);
 };
 
 interface ComparisonLightboxProps {

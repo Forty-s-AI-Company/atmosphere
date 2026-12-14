@@ -5,7 +5,8 @@ import type { AirPurifierCase, StageRole } from '../types/case';
 import {
   deriveCaseSummary,
   formatLocation,
-  getCaseElapsedLabel
+  getCaseElapsedLabel,
+  stripBrandPrefix
 } from './caseHelpers';
 
 export interface SharePosterResult {
@@ -226,9 +227,9 @@ const getStageBadgeName = (
   fallback: string
 ): string => {
   if (scenario === 'amway_only') {
-    return role === 'amway_after' ? '安麗逸新過濾後' : '逸新過濾前';
+    return role === 'amway_after' ? '逸新過濾後' : '逸新過濾前';
   }
-  return fallback;
+  return stripBrandPrefix(fallback);
 };
 
 const collectCasePhotos = (item: AirPurifierCase): PosterPhotoItem[] => {
@@ -418,7 +419,7 @@ export const generateSharePoster = async (
       ? '僅逸新單機前後實測'
       : item.scenario === 'three_stage'
         ? '三階段完整實測對比'
-        : '他牌 vs. 安麗逸新對比';
+        : '他牌 vs. 逸新對比';
 
   const qrPromise = contact?.lineUrl
     ? generateLineQrDataUrl(contact.lineUrl, 260)
@@ -439,8 +440,9 @@ export const generateSharePoster = async (
     ? wrapTextLines(mCtx, noteText, CONTENT_WIDTH - 64)
     : [];
 
+  const cleanBrandAlias = stripBrandPrefix(item.brandAlias);
   mCtx.font = `900 42px ${FONT_STACK}`;
-  const titleLines = wrapTextLines(mCtx, item.brandAlias, CONTENT_WIDTH - 64);
+  const titleLines = wrapTextLines(mCtx, cleanBrandAlias, CONTENT_WIDTH - 64);
 
   const headerH = 196 + Math.max(1, titleLines.length) * 54;
   const metricsHeaderH = metricRows.length > 0 ? 54 : 0;
@@ -675,7 +677,7 @@ export const generateSharePoster = async (
       ctx.font = `700 17px ${FONT_STACK}`;
       ctx.fillStyle = '#94a3b8';
       ctx.textBaseline = 'top';
-      ctx.fillText('實測前 → 安麗逸新過濾後', rightEdge - 208, cursorY + 112);
+      ctx.fillText('實測前 → 逸新過濾後', rightEdge - 180, cursorY + 112);
 
       cursorY += metricRowH + metricGap;
     }

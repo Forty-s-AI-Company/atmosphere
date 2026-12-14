@@ -47,7 +47,7 @@ export type FilterPillId = 'all' | 'pm_high' | 'odor' | 'new_filter' | 'taichung
 /** 經過時間記錄模式 */
 export type ElapsedTimeMode = 'exact' | 'text';
 
-/** 安麗逸新實測機型 */
+/** 逸新實測機型 */
 export type AmwayModel = 'SKY' | 'MINI';
 
 export interface ElapsedTimeInfo {

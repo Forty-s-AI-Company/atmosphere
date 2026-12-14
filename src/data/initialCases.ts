@@ -52,7 +52,7 @@ export const INITIAL_CASES: AirPurifierCase[] = [
         id: 'case-001-s2',
         role: 'amway_after',
         status: 'safe',
-        badge: '③ 安麗逸新過濾後',
+        badge: '③ 逸新過濾後',
         caption: '逸新出風口實測（0 顆達標）',
         metrics: { pm03: 0, pm25: 2, formaldehyde: 0.02 },
         evidenceImages: {
@@ -103,7 +103,7 @@ export const INITIAL_CASES: AirPurifierCase[] = [
         id: 'case-002-s2',
         role: 'amway_after',
         status: 'safe',
-        badge: '② 安麗逸新過濾後',
+        badge: '② 逸新過濾後',
         caption: '同客廳換測逸新出風口歸零',
         metrics: { pm03: 0, pm25: 1, formaldehyde: 0.01 },
         evidenceImages: {
@@ -153,7 +153,7 @@ export const INITIAL_CASES: AirPurifierCase[] = [
         id: 'case-003-s2',
         role: 'amway_after',
         status: 'safe',
-        badge: '② 安麗逸新運轉 5 分鐘',
+        badge: '② 逸新運轉 5 分鐘',
         caption: '快速吸附高濃度裝潢甲醛',
         metrics: { pm03: 1300, pm25: 6, formaldehyde: 0.3 },
         evidenceImages: {
@@ -168,7 +168,7 @@ export const INITIAL_CASES: AirPurifierCase[] = [
     id: 'case-004',
     scenario: 'amway_only',
     location: { city: '台中市', district: '西屯區' },
-    brandAlias: '安麗逸新 SKY（單機前後實測）',
+    brandAlias: '逸新 SKY（單機前後實測）',
     filterAge: '約 15 坪',
     odorDescription: '養貓家庭異味淨化',
     flags: {

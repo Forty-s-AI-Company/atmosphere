@@ -19,7 +19,8 @@ import type { AirPurifierCase, ImageGalleryTarget } from '../types/case';
 import {
   buildCaseGallerySlides,
   deriveCaseSummary,
-  getCaseElapsedLabel
+  getCaseElapsedLabel,
+  stripBrandPrefix
 } from '../utils/caseHelpers';
 
 interface CaseCardProps {
@@ -181,12 +182,12 @@ export function CaseCard({
     item.brandAlias.includes('MINI') ||
     item.tags.includes('#逸新MINI') ||
     item.stages.some((s) => s.badge.includes('MINI'))
-      ? '安麗逸新 MINI'
+      ? '逸新 MINI'
       : item.brandAlias.includes('SKY') ||
           item.tags.includes('#逸新SKY') ||
           item.stages.some((s) => s.badge.includes('SKY'))
-        ? '安麗逸新 SKY'
-        : '安麗逸新';
+        ? '逸新 SKY'
+        : '逸新';
   const isPmDanger =
     summary.beforePm03 !== null &&
     summary.beforePm03 >=
@@ -383,7 +384,7 @@ export function CaseCard({
               }`}
             >
               {isSwapped
-                ? `✓ 換測${amwayModelTag}${amwayModelTag === '安麗逸新' ? '後實拍' : ' 後實拍'}`
+                ? `✓ 換測${amwayModelTag}${amwayModelTag === '逸新' ? '後實拍' : ' 後實拍'}`
                 : beforeBadgeLabel}
             </span>
 
@@ -450,7 +451,7 @@ export function CaseCard({
             <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base lg:text-xl font-black text-slate-900 leading-tight truncate">
-                  {item.brandAlias}
+                  {stripBrandPrefix(item.brandAlias)}
                 </h2>
                 {item.filterAge.trim() && (
                   <p className="text-[11px] font-bold text-slate-500 mt-0.5 truncate">

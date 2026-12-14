@@ -17,6 +17,10 @@ import type {
 
 const DEFAULT_IMG_POS = '50% 50%';
 
+/** 移除舊資料或字樣中的前綴品牌名稱，統一顯示為「逸新」 */
+export const stripBrandPrefix = (text: string): string =>
+  text.replace(/安麗\s*/g, '');
+
 /** 格式化行政區顯示名稱 */
 export const formatLocation = (location: CaseLocation): string =>
   `${location.city}・${location.district}`;
@@ -231,8 +235,7 @@ export const buildCaseFromForm = (
   existingId?: string
 ): AirPurifierCase => {
   const district = form.district.trim() || '市區';
-  const amwayLabel =
-    form.amwayModel === 'MINI' ? '安麗逸新 MINI' : '安麗逸新 SKY';
+  const amwayLabel = form.amwayModel === 'MINI' ? '逸新 MINI' : '逸新 SKY';
   const brandAlias =
     form.scenario === 'amway_only'
       ? `${amwayLabel}（單機前後實測）`
@@ -446,7 +449,7 @@ export const caseToFormState = (item: AirPurifierCase): ReportFormState => {
     amwayModel: inferredAmwayModel,
     city: item.location.city,
     district: item.location.district,
-    brandAlias: item.brandAlias,
+    brandAlias: stripBrandPrefix(item.brandAlias),
     filterAge: item.filterAge,
     testDate: item.testDate,
     elapsedMode: item.elapsedTime?.mode ?? 'text',
@@ -489,10 +492,8 @@ export const buildCaseGallerySlides = (item: AirPurifierCase): GallerySlide[] =>
   const slides: GallerySlide[] = [];
 
   for (const stage of item.stages) {
-    const stageLabel = getCaseStageShortLabel(
-      item.scenario,
-      stage.role,
-      stage.badge
+    const stageLabel = stripBrandPrefix(
+      getCaseStageShortLabel(item.scenario, stage.role, stage.badge)
     );
 
     if (stage.evidenceImages.pm03) {
@@ -572,7 +573,7 @@ export const buildFormGallerySlides = (form: ReportFormState): GallerySlide[] =>
     amway_after:
       form.scenario === 'amway_only'
         ? '過濾後'
-        : `安麗逸新 ${form.amwayModel} 過濾後`
+        : `逸新 ${form.amwayModel} 過濾後`
   };
 
   for (const role of roles) {
