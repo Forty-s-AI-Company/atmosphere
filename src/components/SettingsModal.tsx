@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   ClipboardList,
   Copy,
@@ -21,6 +21,7 @@ import { VIEWPORT_PRESETS } from '../constants/airQuality';
 import type { PartnerProfile } from '../types/auth';
 import type { MobileOrientation, ViewportMode } from '../types/case';
 import type { AuthTab } from './AuthModal';
+import { blurActiveElement } from '../utils/domHelpers';
 import { LineGuideModal } from './LineGuideModal';
 
 interface SettingsModalProps {
@@ -79,6 +80,12 @@ export function SettingsModal({
   const [lineError, setLineError] = useState('');
   const [showLineGuide, setShowLineGuide] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      blurActiveElement();
+    };
+  }, []);
+
   const activePreset = VIEWPORT_PRESETS.find((p) => p.id === viewportMode);
   const orientationText =
     viewportMode === 'mobile'
@@ -93,6 +100,7 @@ export function SettingsModal({
 
   const handleSaveLine = async (e: FormEvent) => {
     e.preventDefault();
+    blurActiveElement();
     if (isSavingLine) return;
     setLineError('');
     setIsSavingLine(true);
@@ -198,6 +206,7 @@ export function SettingsModal({
 
                   {/* 快速更新 LINE 連結 */}
                   <form
+                    autoComplete="off"
                     onSubmit={handleSaveLine}
                     className="pt-2 border-t border-emerald-200/80 space-y-1.5"
                   >
@@ -222,6 +231,8 @@ export function SettingsModal({
                     <div className="flex gap-1.5">
                       <input
                         type="url"
+                        name="partnerLineUrl"
+                        autoComplete="off"
                         value={lineInput}
                         onChange={(e) => setLineInput(e.target.value)}
                         placeholder="https://line.me/ti/p/...（留空則隱藏）"

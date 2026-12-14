@@ -1,9 +1,11 @@
 import type { TestScenario, ViewportMode } from '../types/case';
 
-/** 台灣室內空氣品質標準參考門檻 */
+/** 空氣清淨機與室內空氣品質參考門檻 */
 export const AIR_QUALITY_THRESHOLDS = {
-  /** PM0.3 潔淨出風口參考上限（顆/L） */
+  /** PM0.3 潔淨出風口參考上限（顆/L，僅適用機台出風口對比） */
   pm03SafeMax: 100,
+  /** PM0.3 室內空間參考門檻（顆/L，高山戶外空氣約 5,000 顆，室內一般環境通常更高） */
+  pm03IndoorAlert: 5000,
   /** PM0.3 重災區分類門檻（顆/L） */
   pm03HighAlert: 10000,
   /** PM2.5 良好參考上限（µg/m³） */

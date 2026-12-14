@@ -27,6 +27,7 @@ import type {
   ImageGalleryTarget
 } from './types/case';
 import { getFirstAvailableTab } from './utils/caseHelpers';
+import { blurActiveElement } from './utils/domHelpers';
 
 const GUEST_SESSION_KEY = 'air_purifier_guest_acknowledged_v1';
 const INITIAL_AUTH_NOTICE =
@@ -552,7 +553,21 @@ export default function App() {
                 />
               )}
 
-              <main className="flex-1 h-full overflow-y-auto snap-y snap-mandatory p-3 sm:p-4 bg-slate-100">
+              <main
+                onPointerDown={(e) => {
+                  const target = e.target;
+                  if (
+                    !(
+                      target instanceof HTMLInputElement ||
+                      target instanceof HTMLTextAreaElement ||
+                      target instanceof HTMLSelectElement
+                    )
+                  ) {
+                    blurActiveElement();
+                  }
+                }}
+                className="flex-1 h-full overflow-y-auto snap-y snap-mandatory p-3 sm:p-4 bg-slate-100"
+              >
                 {airCases.filteredAndSortedCases.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200 p-8 text-center">
                     {airCases.cases.length === 0 ? (

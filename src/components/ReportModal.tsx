@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -48,6 +48,7 @@ import {
   detectCurrentTaiwanLocation,
   extractPhotoMetadata
 } from '../utils/locationHelpers';
+import { blurActiveElement } from '../utils/domHelpers';
 import { ImageCropModal } from './ImageCropModal';
 import { NoteEditorModal } from './NoteEditorModal';
 
@@ -257,6 +258,12 @@ export function ReportModal({
   const [ocrScanningKey, setOcrScanningKey] = useState<string | null>(null);
   const [showNoteEditor, setShowNoteEditor] = useState(false);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
+
+  useEffect(() => {
+    return () => {
+      blurActiveElement();
+    };
+  }, []);
 
   const updateStageField = (
     role: StageRole,
@@ -518,6 +525,7 @@ export function ReportModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    blurActiveElement();
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
@@ -728,6 +736,7 @@ export function ReportModal({
           </div>
 
           <form
+            autoComplete="off"
             onSubmit={handleSubmit}
             className="flex-1 min-h-0 flex flex-col text-xs"
           >

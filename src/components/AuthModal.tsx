@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   Eye,
   EyeOff,
@@ -14,6 +14,7 @@ import type {
   PartnerProfile,
   RegisterPartnerInput
 } from '../types/auth';
+import { blurActiveElement } from '../utils/domHelpers';
 import { LineGuideModal } from './LineGuideModal';
 
 export type AuthTab = 'register' | 'login';
@@ -58,17 +59,26 @@ export function AuthModal({
     password: ''
   });
 
+  useEffect(() => {
+    return () => {
+      blurActiveElement();
+    };
+  }, []);
+
   const handleSwitchTab = (tab: AuthTab) => {
+    blurActiveElement();
     setActiveTab(tab);
     setErrorMessage('');
   };
 
   const handleRegisterSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    blurActiveElement();
     setErrorMessage('');
     setIsSubmitting(true);
     try {
       const profile = await onRegister(registerForm);
+      blurActiveElement();
       onSuccess(profile, 'register');
     } catch (error) {
       setErrorMessage(
@@ -81,10 +91,12 @@ export function AuthModal({
 
   const handleLoginSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    blurActiveElement();
     setErrorMessage('');
     setIsSubmitting(true);
     try {
       const profile = await onLogin(loginForm);
+      blurActiveElement();
       onSuccess(profile, 'login');
     } catch (error) {
       setErrorMessage(
@@ -96,6 +108,7 @@ export function AuthModal({
   };
 
   const handleDismiss = () => {
+    blurActiveElement();
     if (onContinueAsGuest) {
       onContinueAsGuest();
       return;
@@ -185,6 +198,8 @@ export function AuthModal({
                     </label>
                     <input
                       type="text"
+                      name="partnerName"
+                      autoComplete="name"
                       required
                       value={registerForm.name}
                       onChange={(e) =>
@@ -204,6 +219,8 @@ export function AuthModal({
                     </label>
                     <input
                       type="text"
+                      name="registerPartnerId"
+                      autoComplete="off"
                       required
                       value={registerForm.partnerId}
                       onChange={(e) =>
@@ -226,6 +243,8 @@ export function AuthModal({
                     <div className="relative">
                       <input
                         type={showPassword ? 'text' : 'password'}
+                        name="newPassword"
+                        autoComplete="new-password"
                         required
                         minLength={6}
                         value={registerForm.password}
@@ -259,6 +278,8 @@ export function AuthModal({
                     </label>
                     <input
                       type={showPassword ? 'text' : 'password'}
+                      name="confirmNewPassword"
+                      autoComplete="new-password"
                       required
                       minLength={6}
                       value={registerForm.confirmPassword}
@@ -293,6 +314,8 @@ export function AuthModal({
                   </div>
                   <input
                     type="url"
+                    name="lineUrl"
+                    autoComplete="off"
                     value={registerForm.lineUrl}
                     onChange={(e) =>
                       setRegisterForm({
@@ -318,6 +341,8 @@ export function AuthModal({
                   </label>
                   <input
                     type="text"
+                    name="username"
+                    autoComplete="username"
                     required
                     value={loginForm.partnerId}
                     onChange={(e) =>
@@ -338,6 +363,8 @@ export function AuthModal({
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
+                      name="password"
+                      autoComplete="current-password"
                       required
                       value={loginForm.password}
                       onChange={(e) =>

@@ -196,12 +196,15 @@ export const getFirstAvailableTab = (item: AirPurifierCase): EvidenceTab => {
   return 'pm25_hcho';
 };
 
-/** 判斷案例是否超標（PM0.3 >= 100 或 甲醛 >= 0.08） */
+/** 判斷案例是否超標（單機室內參考 >= 5,000 顆，他牌出風口參考 >= 100 顆，或甲醛 >= 0.08） */
 export const isCaseExceeded = (item: AirPurifierCase): boolean => {
   const summary = deriveCaseSummary(item);
+  const pm03Limit =
+    item.scenario === 'amway_only'
+      ? AIR_QUALITY_THRESHOLDS.pm03IndoorAlert
+      : AIR_QUALITY_THRESHOLDS.pm03SafeMax;
   const pmExceeded =
-    summary.beforePm03 !== null &&
-    summary.beforePm03 >= AIR_QUALITY_THRESHOLDS.pm03SafeMax;
+    summary.beforePm03 !== null && summary.beforePm03 >= pm03Limit;
   const hchoExceeded =
     summary.beforeFormaldehyde !== null &&
     summary.beforeFormaldehyde >= AIR_QUALITY_THRESHOLDS.formaldehydeSafeMax;

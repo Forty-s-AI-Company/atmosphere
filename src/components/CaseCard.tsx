@@ -112,34 +112,40 @@ function MetricTile({
       </div>
 
       {!isSwapped ? (
-        <div className="my-1 lg:my-1.5 flex items-baseline gap-1">
+        <div className="my-1 lg:my-1.5 flex items-baseline gap-1 min-w-0">
           <span
             className={`text-xl sm:text-2xl lg:text-4xl font-black tracking-tight leading-none ${valueColor}`}
           >
             {beforeValue !== null ? formatValue(beforeValue) : '--'}
           </span>
-          <span className={`text-xs font-extrabold ${unitColor}`}>{unit}</span>
+          <span
+            className={`text-xs font-extrabold whitespace-nowrap shrink-0 ${unitColor}`}
+          >
+            {unit}
+          </span>
         </div>
       ) : (
-        <div className="my-1 lg:my-1.5 flex flex-wrap items-baseline gap-1">
-          <span className="text-sm sm:text-base font-black text-red-600 line-through opacity-80">
+        <div className="my-1 lg:my-1.5 flex flex-wrap items-baseline gap-x-1 gap-y-0.5 min-w-0">
+          <span className="text-xs sm:text-sm lg:text-base font-black text-red-600 line-through opacity-80 whitespace-nowrap">
             {beforeValue !== null ? formatValue(beforeValue) : '--'}
           </span>
           <ArrowRight className="w-3 h-3 text-emerald-600 shrink-0 self-center" />
-          <span className="text-xl sm:text-2xl lg:text-3xl font-black text-emerald-600 leading-none">
-            {afterValue !== null ? formatValue(afterValue) : '--'}
-          </span>
-          <span className="text-xs font-extrabold text-emerald-700">
-            {unit}
+          <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
+            <span className="text-lg sm:text-2xl lg:text-3xl font-black text-emerald-600 leading-none">
+              {afterValue !== null ? formatValue(afterValue) : '--'}
+            </span>
+            <span className="text-[11px] sm:text-xs font-extrabold text-emerald-700 whitespace-nowrap">
+              {unit}
+            </span>
           </span>
         </div>
       )}
 
       <div
-        className={`text-[10px] sm:text-[11px] font-bold flex items-center gap-1 ${footerColor}`}
+        className={`text-[10px] sm:text-[11px] font-bold flex items-center gap-1 leading-tight ${footerColor}`}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-        {standardText}
+        <span className="truncate">{standardText}</span>
       </div>
     </div>
   );
@@ -180,7 +186,10 @@ export function CaseCard({
         : '安麗逸新';
   const isPmDanger =
     summary.beforePm03 !== null &&
-    summary.beforePm03 >= AIR_QUALITY_THRESHOLDS.pm03SafeMax;
+    summary.beforePm03 >=
+      (isAmwayOnly
+        ? AIR_QUALITY_THRESHOLDS.pm03IndoorAlert
+        : AIR_QUALITY_THRESHOLDS.pm03SafeMax);
   const isPm25Danger =
     summary.beforePm25 !== null &&
     summary.beforePm25 >= AIR_QUALITY_THRESHOLDS.pm25SafeMax;
@@ -208,11 +217,34 @@ export function CaseCard({
   }> = [];
 
   if (hasPm03 || (!hasPm25 && !hasFormaldehyde)) {
+    let pm03StandardText = `出風口目標 < ${AIR_QUALITY_THRESHOLDS.pm03SafeMax} 顆`;
+    if (isAmwayOnly) {
+      if (
+        isSwapped &&
+        summary.beforePm03 !== null &&
+        summary.afterPm03 !== null &&
+        summary.beforePm03 > 0 &&
+        summary.beforePm03 > summary.afterPm03
+      ) {
+        const dropPct =
+          ((summary.beforePm03 - summary.afterPm03) / summary.beforePm03) * 100;
+        const pctLabel =
+          dropPct >= 99.95
+            ? '99.9%'
+            : dropPct >= 10
+              ? `${Math.round(dropPct)}%`
+              : `${dropPct.toFixed(1)}%`;
+        pm03StandardText = `淨化降幅 ${pctLabel}（高山 ~5,000）`;
+      } else {
+        pm03StandardText = '高山空氣參考 ~5,000 顆';
+      }
+    }
+
     visibleTiles.push({
       key: 'pm03',
-      label: isAmwayOnly ? '室內/出風 PM0.3' : '出風口 PM0.3',
+      label: isAmwayOnly ? '室內空間 PM0.3' : '出風口 PM0.3',
       unit: '顆',
-      standardText: `安全標準 < ${AIR_QUALITY_THRESHOLDS.pm03SafeMax}`,
+      standardText: pm03StandardText,
       beforeValue: summary.beforePm03,
       afterValue: summary.afterPm03,
       isDangerBefore: isPmDanger,
