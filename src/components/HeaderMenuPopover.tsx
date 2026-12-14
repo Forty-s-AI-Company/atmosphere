@@ -1,5 +1,6 @@
 import {
   ClipboardList,
+  LayoutGrid,
   LogIn,
   Plus,
   Settings,
@@ -33,6 +34,7 @@ interface HeaderMenuPopoverProps {
   onAddReport: () => void;
   onOpenAuth: () => void;
   onOpenSettings: () => void;
+  onBackToPortal?: () => void;
   onClose: () => void;
 }
 
@@ -51,6 +53,7 @@ export function HeaderMenuPopover({
   onAddReport,
   onOpenAuth,
   onOpenSettings,
+  onBackToPortal,
   onClose
 }: HeaderMenuPopoverProps) {
   return (
@@ -260,6 +263,32 @@ export function HeaderMenuPopover({
               </span>
             </span>
           </button>
+
+          {onBackToPortal && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onBackToPortal();
+              }}
+              aria-label="切換其他資料庫（回首頁）"
+              className="w-full px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-[0.99] border border-slate-200 flex items-center gap-2.5 transition"
+            >
+              <span className="w-9 h-9 rounded-full bg-slate-700 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <LayoutGrid className="w-4 h-4" />
+              </span>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block text-xs font-black text-slate-900">
+                  切換其他資料庫
+                </span>
+                <span className="block text-[11px] font-bold text-slate-500">
+                  {isAdmin
+                    ? '回入口選擇空氣／高血壓／體重'
+                    : '返回資料庫入口首頁'}
+                </span>
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </>

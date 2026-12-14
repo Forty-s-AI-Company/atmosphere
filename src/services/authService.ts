@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   CaseReporter,
+  InviteCodeRecord,
   LoginPartnerInput,
   PartnerProfile,
   RegisterPartnerInput
@@ -171,7 +172,14 @@ export const validateCloudSession = async (): Promise<PartnerProfile | null> => 
 const validateRegisterInput = (input: RegisterPartnerInput) => {
   const name = input.name.trim();
   const partnerId = normalizePartnerId(input.partnerId);
+  const inviteCode = normalizePartnerId(input.inviteCode);
 
+  if (!inviteCode) {
+    throw new Error('請輸入團隊邀請碼');
+  }
+  if (!/^[A-Z0-9_-]{2,32}$/.test(inviteCode)) {
+    throw new Error('團隊邀請碼格式不正確');
+  }
   if (!name) {
     throw new Error('請輸入夥伴姓名');
   }
@@ -186,20 +194,21 @@ const validateRegisterInput = (input: RegisterPartnerInput) => {
   }
 
   const lineUrl = sanitizeOptionalLineUrl(input.lineUrl);
-  return { name, partnerId, lineUrl };
+  return { name, partnerId, inviteCode, lineUrl };
 };
 
 export const registerPartner = async (
   input: RegisterPartnerInput
 ): Promise<PartnerProfile> => {
-  const { name, partnerId, lineUrl } = validateRegisterInput(input);
+  const { name, partnerId, inviteCode, lineUrl } = validateRegisterInput(input);
 
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.rpc('register_partner', {
       p_name: name,
       p_partner_id: partnerId,
       p_password: input.password,
-      p_line_url: lineUrl
+      p_line_url: lineUrl,
+      p_invite_code: inviteCode
     });
 
     if (error) {
@@ -212,6 +221,15 @@ export const registerPartner = async (
   }
 
   // 本機開發無 Supabase 環境時的備援實作
+  const devInviteCode = (
+    import.meta.env.VITE_DEV_INVITE_CODE as string | undefined
+  )
+    ?.trim()
+    .toUpperCase();
+  if (devInviteCode && inviteCode !== devInviteCode) {
+    throw new Error('團隊邀請碼無效，請向推薦夥伴索取最新邀請碼');
+  }
+
   const existing = readStoredPartners();
   if (existing.some((p) => p.partnerId === partnerId)) {
     throw new Error(`夥伴編號「${partnerId}」已被註冊，請直接登入或更換編號`);
@@ -370,4 +388,58 @@ export const updatePartnerLineUrl = async (
   };
   savePartnerSession(updatedProfile, null);
   return updatedProfile;
+};
+
+/** 系統管理員查詢團隊邀請碼列表 */
+export const fetchAdminInviteCodes = async (): Promise<InviteCodeRecord[]> => {
+  if (!isSupabaseConfigured || !supabase) {
+    return [];
+  }
+  const token = getCurrentSessionToken();
+  if (!token) {
+    throw new Error('請先登入管理員帳號');
+  }
+
+  const { data, error } = await supabase.rpc('admin_list_invite_codes', {
+    p_token: token
+  });
+
+  if (error) {
+    throw new Error(error.message || '讀取邀請碼列表失敗');
+  }
+
+  return Array.isArray(data) ? (data as InviteCodeRecord[]) : [];
+};
+
+/** 系統管理員新增或切換邀請碼狀態 */
+export const upsertAdminInviteCode = async (
+  rawCode: string,
+  isActive: boolean,
+  label?: string
+): Promise<InviteCodeRecord> => {
+  const code = normalizePartnerId(rawCode);
+  if (!/^[A-Z0-9_-]{2,32}$/.test(code)) {
+    throw new Error('邀請碼請輸入 2～32 碼英數字（可含 - 或 _）');
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('僅 Supabase 雲端模式支援管理邀請碼');
+  }
+  const token = getCurrentSessionToken();
+  if (!token) {
+    throw new Error('請先登入管理員帳號');
+  }
+
+  const { data, error } = await supabase.rpc('admin_upsert_invite_code', {
+    p_token: token,
+    p_code: code,
+    p_label: label?.trim() || null,
+    p_is_active: isActive
+  });
+
+  if (error) {
+    throw new Error(error.message || '儲存邀請碼失敗');
+  }
+
+  return data as InviteCodeRecord;
 };

@@ -12,6 +12,7 @@ import {
   Move,
   PlusCircle,
   ScanText,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -40,6 +41,7 @@ import {
   formatElapsedDuration
 } from '../utils/caseHelpers';
 import { readAndCompressImage } from '../utils/imageUpload';
+import { autoBlurFacesOnImageDataUrl } from '../utils/imagePrivacyBlur';
 import {
   recognizeInstrumentMetrics,
   type OcrScanTarget
@@ -49,6 +51,7 @@ import {
   extractPhotoMetadata
 } from '../utils/locationHelpers';
 import { blurActiveElement } from '../utils/domHelpers';
+import { ImageBlurModal } from './ImageBlurModal';
 import { ImageCropModal } from './ImageCropModal';
 import { NoteEditorModal } from './NoteEditorModal';
 
@@ -127,6 +130,7 @@ interface ImageUploadSlotProps {
   onScanOcr?: () => void;
   onUploadFile: (file: File) => void;
   onZoom: () => void;
+  onOpenBlur: () => void;
   onOpenCrop: () => void;
   onClear: () => void;
 }
@@ -143,6 +147,7 @@ function ImageUploadSlot({
   onScanOcr,
   onUploadFile,
   onZoom,
+  onOpenBlur,
   onOpenCrop,
   onClear
 }: ImageUploadSlotProps) {
@@ -210,6 +215,15 @@ function ImageUploadSlot({
             </button>
             <button
               type="button"
+              onClick={onOpenBlur}
+              aria-label="隱私模糊編輯"
+              title="隱私模糊（自動偵測人臉人體＋手動塗抹）"
+              className="p-2 rounded-lg bg-black/75 text-white hover:bg-emerald-600 transition"
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-300" />
+            </button>
+            <button
+              type="button"
               onClick={onOpenCrop}
               aria-label="調整圖片裁切位置"
               title="調整裁切位置"
@@ -239,6 +253,11 @@ interface CropTarget {
   onApply: (nextPos: string) => void;
 }
 
+interface BlurTarget {
+  imageUrl: string;
+  onApply: (blurredDataUrl: string) => void;
+}
+
 export function ReportModal({
   currentPartner,
   editingCase,
@@ -258,6 +277,8 @@ export function ReportModal({
   const [ocrScanningKey, setOcrScanningKey] = useState<string | null>(null);
   const [showNoteEditor, setShowNoteEditor] = useState(false);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
+  const [blurTarget, setBlurTarget] = useState<BlurTarget | null>(null);
+  const [autoBlurFaceOnUpload, setAutoBlurFaceOnUpload] = useState(true);
 
   useEffect(() => {
     return () => {
@@ -459,6 +480,17 @@ export function ReportModal({
           notifyOnMiss: false
         });
       }
+
+      if (autoBlurFaceOnUpload) {
+        void autoBlurFacesOnImageDataUrl(dataUrl)
+          .then((blurred) => {
+            if (blurred) {
+              onSuccess(blurred.dataUrl);
+              onNotify(`🛡️ 已自動模糊照片中的 ${blurred.faceCount} 張人臉`);
+            }
+          })
+          .catch(() => {});
+      }
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : '圖片處理失敗，請重新選擇'
@@ -516,6 +548,38 @@ export function ReportModal({
       });
 
       onNotify(`🏠 已加入 ${processed.length} 張空間環境照`);
+
+      if (autoBlurFaceOnUpload) {
+        void Promise.all(
+          processed.map(async ({ photo }) => {
+            const blurred = await autoBlurFacesOnImageDataUrl(photo.img).catch(
+              () => null
+            );
+            return blurred
+              ? { id: photo.id, img: blurred.dataUrl, faceCount: blurred.faceCount }
+              : null;
+          })
+        ).then((results) => {
+          const updatedMap = new Map<string, string>();
+          let totalFaces = 0;
+          for (const item of results) {
+            if (item) {
+              updatedMap.set(item.id, item.img);
+              totalFaces += item.faceCount;
+            }
+          }
+          if (updatedMap.size > 0) {
+            setForm((prev) => ({
+              ...prev,
+              environmentPhotos: prev.environmentPhotos.map((p) => {
+                const nextImg = updatedMap.get(p.id);
+                return nextImg ? { ...p, img: nextImg } : p;
+              })
+            }));
+            onNotify(`🛡️ 已自動模糊環境照中的 ${totalFaces} 張人臉`);
+          }
+        });
+      }
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : '空間照片處理失敗，請重新選擇'
@@ -797,9 +861,23 @@ export function ReportModal({
                     <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
                       <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>
-                        第二步：上傳實測圖片（可調整裁切位置與放大鏡檢視全圖）
+                        第二步：上傳實測圖片（可調整裁切、隱私模糊與放大看全圖）
                       </span>
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setAutoBlurFaceOnUpload((prev) => !prev)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-black border flex items-center gap-1 transition ${
+                        autoBlurFaceOnUpload
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>
+                        上傳自動模糊人臉：{autoBlurFaceOnUpload ? '開啟' : '關閉'}
+                      </span>
+                    </button>
                   </div>
 
                   <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto">
@@ -878,6 +956,13 @@ export function ReportModal({
                               onZoom={() =>
                                 openFormZoom(stageInput.pm25Img, 'pm25_hcho')
                               }
+                              onOpenBlur={() =>
+                                setBlurTarget({
+                                  imageUrl: stageInput.pm25Img,
+                                  onApply: (blurredUrl) =>
+                                    updateStageField(role, 'pm25Img', blurredUrl)
+                                })
+                              }
                               onOpenCrop={() =>
                                 setCropTarget({
                                   imageUrl: stageInput.pm25Img,
@@ -941,6 +1026,13 @@ export function ReportModal({
                               onZoom={() =>
                                 openFormZoom(stageInput.pm03Img, 'pm03')
                               }
+                              onOpenBlur={() =>
+                                setBlurTarget({
+                                  imageUrl: stageInput.pm03Img,
+                                  onApply: (blurredUrl) =>
+                                    updateStageField(role, 'pm03Img', blurredUrl)
+                                })
+                              }
                               onOpenCrop={() =>
                                 setCropTarget({
                                   imageUrl: stageInput.pm03Img,
@@ -988,6 +1080,19 @@ export function ReportModal({
                               form.filterComparison.beforeImg,
                               'filter'
                             )
+                          }
+                          onOpenBlur={() =>
+                            setBlurTarget({
+                              imageUrl: form.filterComparison.beforeImg,
+                              onApply: (blurredUrl) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  filterComparison: {
+                                    ...prev.filterComparison,
+                                    beforeImg: blurredUrl
+                                  }
+                                }))
+                            })
                           }
                           onOpenCrop={() =>
                             setCropTarget({
@@ -1042,6 +1147,19 @@ export function ReportModal({
                               form.filterComparison.afterImg,
                               'filter'
                             )
+                          }
+                          onOpenBlur={() =>
+                            setBlurTarget({
+                              imageUrl: form.filterComparison.afterImg,
+                              onApply: (blurredUrl) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  filterComparison: {
+                                    ...prev.filterComparison,
+                                    afterImg: blurredUrl
+                                  }
+                                }))
+                            })
                           }
                           onOpenCrop={() =>
                             setCropTarget({
@@ -1116,6 +1234,21 @@ export function ReportModal({
                               }
                               onZoom={() =>
                                 openFormZoom(envPhoto.img, 'environment')
+                              }
+                              onOpenBlur={() =>
+                                setBlurTarget({
+                                  imageUrl: envPhoto.img,
+                                  onApply: (blurredUrl) =>
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      environmentPhotos:
+                                        prev.environmentPhotos.map((item) =>
+                                          item.id === envPhoto.id
+                                            ? { ...item, img: blurredUrl }
+                                            : item
+                                        )
+                                    }))
+                                })
                               }
                               onOpenCrop={() =>
                                 setCropTarget({
@@ -1779,6 +1912,14 @@ export function ReportModal({
           initialPosition={cropTarget.position}
           onApply={cropTarget.onApply}
           onClose={() => setCropTarget(null)}
+        />
+      )}
+
+      {blurTarget && (
+        <ImageBlurModal
+          imageUrl={blurTarget.imageUrl}
+          onApply={blurTarget.onApply}
+          onClose={() => setBlurTarget(null)}
         />
       )}
     </>

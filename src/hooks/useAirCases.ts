@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AIR_QUALITY_THRESHOLDS, STORAGE_KEY } from '../constants/airQuality';
 import { INITIAL_CASES } from '../data/initialCases';
+import { isSupabaseConfigured } from '../lib/supabase';
 import {
   createCloudCase,
   deleteCloudCase,
@@ -61,6 +62,7 @@ const mergeCloudAndSampleCases = (
 export function useAirCases() {
   const [cases, setCases] = useState<AirPurifierCase[]>(loadStoredCases);
   const [cloudReady, setCloudReady] = useState(false);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(isSupabaseConfigured);
   const [selectedLocation, setSelectedLocation] = useState('全部地區');
   const [selectedScenario, setSelectedScenario] = useState<'all' | TestScenario>(
     'all'
@@ -78,7 +80,10 @@ export function useAirCases() {
           setCases(mergeCloudAndSampleCases(cloudCases));
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsSyncingCloud(false);
+      });
     return () => {
       active = false;
     };
@@ -245,6 +250,7 @@ export function useAirCases() {
   return {
     cases,
     cloudReady,
+    isSyncingCloud,
     showSampleCases: SHOW_SAMPLE_CASES,
     selectedLocation,
     setSelectedLocation,

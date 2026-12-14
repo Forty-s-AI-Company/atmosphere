@@ -10,13 +10,33 @@ create table if not exists public.partners (
   partner_id text primary key,
   name text not null,
   line_url text,
+  invite_code text,
   password_salt text not null,
   password_hash text not null,
   created_at timestamptz not null default now()
 );
 
+alter table public.partners add column if not exists invite_code text;
+
 alter table public.partners enable row level security;
 -- 故意不建立 SELECT/INSERT/DELETE policy，全面封鎖直接讀取密碼雜湊
+
+-- 1.5 團隊註冊邀請碼表（不開放前端直接讀取，僅透過安全 RPC 驗證與 ADMIN 管理）
+create table if not exists public.invite_codes (
+  code text primary key,
+  label text,
+  is_active boolean not null default true,
+  used_count int not null default 0,
+  max_uses int,
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+alter table public.invite_codes enable row level security;
+
+insert into public.invite_codes (code, label, is_active)
+values ('9826515', '團隊預設邀請碼', true)
+on conflict (code) do nothing;
 
 -- 2. 夥伴登入 Session Token 表（不開放前端直接讀取）
 create table if not exists public.partner_sessions (
@@ -63,12 +83,14 @@ create policy "Allow public read air_cases"
   to anon, authenticated
   using (true);
 
--- 4. 安全 RPC：夥伴註冊
+-- 4. 安全 RPC：夥伴註冊（需驗證有效團隊邀請碼）
+drop function if exists public.register_partner(text, text, text, text);
 create or replace function public.register_partner(
   p_name text,
   p_partner_id text,
   p_password text,
-  p_line_url text default null
+  p_line_url text default null,
+  p_invite_code text default null
 )
 returns jsonb
 language plpgsql
@@ -79,11 +101,29 @@ declare
   v_name text := btrim(coalesce(p_name, ''));
   v_partner_id text := upper(btrim(coalesce(p_partner_id, '')));
   v_line_url text := nullif(btrim(coalesce(p_line_url, '')), '');
+  v_invite_code text := upper(btrim(coalesce(p_invite_code, '')));
+  v_matched_code text;
   v_salt text;
   v_hash text;
   v_token text;
   v_created_at timestamptz;
 begin
+  if v_invite_code = '' then
+    raise exception '請輸入團隊邀請碼';
+  end if;
+
+  select code into v_matched_code
+  from public.invite_codes
+  where upper(code) = v_invite_code
+    and is_active = true
+    and (expires_at is null or expires_at > now())
+    and (max_uses is null or used_count < max_uses)
+  for update;
+
+  if not found then
+    raise exception '團隊邀請碼無效或已停用，請向推薦夥伴索取最新邀請碼';
+  end if;
+
   if v_name = '' then
     raise exception '請輸入夥伴姓名';
   end if;
@@ -108,8 +148,12 @@ begin
   v_hash := encode(digest(v_salt || ':' || p_password, 'sha256'), 'hex');
   v_token := encode(gen_random_bytes(24), 'hex');
 
-  insert into public.partners (partner_id, name, line_url, password_salt, password_hash)
-  values (v_partner_id, v_name, v_line_url, v_salt, v_hash)
+  update public.invite_codes
+  set used_count = used_count + 1
+  where code = v_matched_code;
+
+  insert into public.partners (partner_id, name, line_url, invite_code, password_salt, password_hash)
+  values (v_partner_id, v_name, v_line_url, v_matched_code, v_salt, v_hash)
   returning created_at into v_created_at;
 
   insert into public.partner_sessions (token, partner_id)
@@ -449,8 +493,98 @@ begin
 end;
 $$;
 
+-- 9.8 安全 RPC：ADMIN 查詢團隊邀請碼列表
+create or replace function public.admin_list_invite_codes(p_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_partner_id text;
+  v_items jsonb;
+begin
+  select s.partner_id into v_partner_id
+  from public.partner_sessions s
+  where s.token = p_token
+    and s.expires_at > now();
+
+  if not found or upper(v_partner_id) <> 'ADMIN' then
+    raise exception '僅系統管理員（ADMIN）可管理邀請碼';
+  end if;
+
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'code', code,
+        'label', coalesce(label, ''),
+        'isActive', is_active,
+        'usedCount', used_count,
+        'createdAt', created_at
+      )
+      order by is_active desc, created_at desc
+    ),
+    '[]'::jsonb
+  )
+  into v_items
+  from public.invite_codes;
+
+  return v_items;
+end;
+$$;
+
+-- 9.9 安全 RPC：ADMIN 新增或更新邀請碼啟用狀態
+create or replace function public.admin_upsert_invite_code(
+  p_token text,
+  p_code text,
+  p_label text default null,
+  p_is_active boolean default true
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_partner_id text;
+  v_code text := upper(btrim(coalesce(p_code, '')));
+  v_label text := nullif(btrim(coalesce(p_label, '')), '');
+  v_row public.invite_codes%rowtype;
+begin
+  select s.partner_id into v_partner_id
+  from public.partner_sessions s
+  where s.token = p_token
+    and s.expires_at > now();
+
+  if not found or upper(v_partner_id) <> 'ADMIN' then
+    raise exception '僅系統管理員（ADMIN）可管理邀請碼';
+  end if;
+
+  if v_code !~ '^[A-Z0-9_-]{2,32}$' then
+    raise exception '邀請碼請輸入 2～32 碼英數字（可含 - 或 _）';
+  end if;
+
+  insert into public.invite_codes (code, label, is_active)
+  values (v_code, v_label, coalesce(p_is_active, true))
+  on conflict (code) do update set
+    label = coalesce(excluded.label, public.invite_codes.label),
+    is_active = excluded.is_active
+  returning * into v_row;
+
+  return jsonb_build_object(
+    'code', v_row.code,
+    'label', coalesce(v_row.label, ''),
+    'isActive', v_row.is_active,
+    'usedCount', v_row.used_count,
+    'createdAt', v_row.created_at
+  );
+end;
+$$;
+
 -- 10. 開放前端呼叫安全 RPC
-grant execute on function public.register_partner(text, text, text, text) to anon, authenticated;
+grant execute on function public.register_partner(text, text, text, text, text) to anon, authenticated;
+grant execute on function public.admin_list_invite_codes(text) to anon, authenticated;
+grant execute on function public.admin_upsert_invite_code(text, text, text, boolean) to anon, authenticated;
 grant execute on function public.login_partner(text, text) to anon, authenticated;
 grant execute on function public.logout_partner(text) to anon, authenticated;
 grant execute on function public.get_partner_by_token(text) to anon, authenticated;
@@ -487,3 +621,26 @@ create policy "Allow upload case images"
   for insert
   to anon, authenticated
   with check (bucket_id = 'case-images');
+
+-- 12. 高血壓與體重管理預留資料表（預設全面啟用 RLS 且不開放任何公開讀寫，待欄位定案後另建安全 RPC）
+create table if not exists public.bp_records (
+  id text primary key,
+  reporter_partner_id text references public.partners(partner_id) on delete set null,
+  is_public boolean not null default false,
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.bp_records enable row level security;
+
+create table if not exists public.weight_records (
+  id text primary key,
+  reporter_partner_id text references public.partners(partner_id) on delete set null,
+  is_public boolean not null default false,
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.weight_records enable row level security;

@@ -10,9 +10,19 @@ export interface PartnerProfile {
 export interface RegisterPartnerInput {
   name: string;
   partnerId: string;
+  inviteCode: string;
   password: string;
   confirmPassword: string;
   lineUrl: string;
+}
+
+/** 團隊邀請碼管理項目（僅 ADMIN 可讀取） */
+export interface InviteCodeRecord {
+  code: string;
+  label: string;
+  isActive: boolean;
+  usedCount: number;
+  createdAt: string;
 }
 
 /** 夥伴登入表單輸入 */

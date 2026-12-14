@@ -3,6 +3,7 @@ import {
   ClipboardList,
   Copy,
   HelpCircle,
+  KeyRound,
   Laptop,
   LogIn,
   LogOut,
@@ -18,7 +19,11 @@ import {
   X
 } from 'lucide-react';
 import { VIEWPORT_PRESETS } from '../constants/airQuality';
-import type { PartnerProfile } from '../types/auth';
+import {
+  fetchAdminInviteCodes,
+  upsertAdminInviteCode
+} from '../services/authService';
+import type { InviteCodeRecord, PartnerProfile } from '../types/auth';
 import type { MobileOrientation, ViewportMode } from '../types/case';
 import type { AuthTab } from './AuthModal';
 import { blurActiveElement } from '../utils/domHelpers';
@@ -79,6 +84,78 @@ export function SettingsModal({
   const [isSavingLine, setIsSavingLine] = useState(false);
   const [lineError, setLineError] = useState('');
   const [showLineGuide, setShowLineGuide] = useState(false);
+
+  const [inviteCodes, setInviteCodes] = useState<InviteCodeRecord[]>([]);
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviteError, setInviteError] = useState('');
+  const [newInviteCode, setNewInviteCode] = useState('');
+  const [newInviteLabel, setNewInviteLabel] = useState('');
+  const [isSavingInvite, setIsSavingInvite] = useState(false);
+
+  useEffect(() => {
+    if (!isAdmin || !cloudReady) return;
+    let active = true;
+    setInviteLoading(true);
+    setInviteError('');
+    fetchAdminInviteCodes()
+      .then((rows) => {
+        if (active) setInviteCodes(rows);
+      })
+      .catch((err) => {
+        if (active) {
+          setInviteError(
+            err instanceof Error ? err.message : '尚未啟用雲端邀請碼管理'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setInviteLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, cloudReady]);
+
+  const handleCreateInviteCode = async (e: FormEvent) => {
+    e.preventDefault();
+    blurActiveElement();
+    if (isSavingInvite || !newInviteCode.trim()) return;
+    setInviteError('');
+    setIsSavingInvite(true);
+    try {
+      const saved = await upsertAdminInviteCode(
+        newInviteCode,
+        true,
+        newInviteLabel
+      );
+      setInviteCodes((prev) => [
+        saved,
+        ...prev.filter((item) => item.code !== saved.code)
+      ]);
+      setNewInviteCode('');
+      setNewInviteLabel('');
+    } catch (err) {
+      setInviteError(err instanceof Error ? err.message : '新增邀請碼失敗');
+    } finally {
+      setIsSavingInvite(false);
+    }
+  };
+
+  const handleToggleInviteCode = async (item: InviteCodeRecord) => {
+    setInviteError('');
+    try {
+      const updated = await upsertAdminInviteCode(
+        item.code,
+        !item.isActive,
+        item.label
+      );
+      setInviteCodes((prev) =>
+        prev.map((row) => (row.code === updated.code ? updated : row))
+      );
+    } catch (err) {
+      setInviteError(err instanceof Error ? err.message : '更新邀請碼失敗');
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -342,6 +419,101 @@ export function SettingsModal({
                         : '橫放 ↔ 切換為平板直拿'}
                     </span>
                   </button>
+                )}
+              </div>
+            )}
+
+            {/* 團隊註冊邀請碼管理（僅 ADMIN 且雲端連線時可見） */}
+            {isAdmin && cloudReady && (
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-slate-800 flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-amber-600" />
+                    <span>團隊註冊邀請碼管理</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-500">
+                    僅管理員可見
+                  </span>
+                </div>
+
+                {inviteError && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-bold text-amber-900">
+                    {inviteError}
+                  </div>
+                )}
+
+                <form
+                  autoComplete="off"
+                  onSubmit={handleCreateInviteCode}
+                  className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-1.5"
+                >
+                  <input
+                    type="text"
+                    value={newInviteCode}
+                    onChange={(e) => setNewInviteCode(e.target.value)}
+                    placeholder="新邀請碼（例：TW2026）"
+                    className="h-[34px] px-2.5 rounded-xl border border-slate-300 bg-white font-bold uppercase text-slate-800"
+                  />
+                  <input
+                    type="text"
+                    value={newInviteLabel}
+                    onChange={(e) => setNewInviteLabel(e.target.value)}
+                    placeholder="備註（選填，如 12月專用）"
+                    className="h-[34px] px-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-800"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isSavingInvite || !newInviteCode.trim()}
+                    className="h-[34px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-black shrink-0"
+                  >
+                    {isSavingInvite ? '新增中' : '新增/啟用'}
+                  </button>
+                </form>
+
+                {inviteLoading ? (
+                  <div className="text-[11px] text-slate-500 font-bold">
+                    載入邀請碼中...
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {inviteCodes.map((item) => (
+                      <div
+                        key={item.code}
+                        className={`rounded-xl border px-2.5 py-2 flex items-center justify-between gap-2 ${
+                          item.isActive
+                            ? 'bg-emerald-50/70 border-emerald-200'
+                            : 'bg-slate-50 border-slate-200 opacity-75'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-black text-slate-900">
+                              {item.code}
+                            </span>
+                            {item.label && (
+                              <span className="text-[11px] font-bold text-slate-600 truncate">
+                                {item.label}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] font-bold text-slate-500">
+                            已註冊使用 {item.usedCount} 次
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleInviteCode(item)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black border shrink-0 transition ${
+                            item.isActive
+                              ? 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'
+                              : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                          }`}
+                        >
+                          {item.isActive ? '停用' : '重新啟用'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
