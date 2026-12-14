@@ -136,6 +136,7 @@ const uploadCaseMedia = async (item: AirPurifierCase): Promise<AirPurifierCase> 
       return {
         ...stage,
         evidenceImages: {
+          ...stage.evidenceImages,
           pm03: pm03Img,
           pm25AndHcho: pm25Img
         }
@@ -153,7 +154,11 @@ const uploadCaseMedia = async (item: AirPurifierCase): Promise<AirPurifierCase> 
       ? await uploadImageToStorage(uploadedFilter.afterImg, item.id, 'filter-after')
       : uploadedFilter.afterImg;
 
-    uploadedFilter = { beforeImg, afterImg };
+    uploadedFilter = {
+      ...uploadedFilter,
+      beforeImg,
+      afterImg
+    };
   }
 
   return {

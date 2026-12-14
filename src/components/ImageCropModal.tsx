@@ -20,11 +20,14 @@ const parsePosition = (raw: string): { x: number; y: number } => {
 
 const QUICK_PRESETS = [
   { label: '偏上', x: 50, y: 15 },
+  { label: '靠最左', x: 0, y: 50 },
   { label: '偏左', x: 20, y: 50 },
   { label: '正中央', x: 50, y: 50 },
   { label: '偏右', x: 80, y: 50 },
   { label: '偏下', x: 50, y: 85 }
 ];
+
+type PreviewAspect = 'square' | 'portrait' | 'landscape';
 
 export function ImageCropModal({
   imageUrl,
@@ -35,8 +38,15 @@ export function ImageCropModal({
   const initial = parsePosition(initialPosition);
   const [posX, setPosX] = useState(initial.x);
   const [posY, setPosY] = useState(initial.y);
+  const [previewAspect, setPreviewAspect] = useState<PreviewAspect>('square');
 
   const cssPosition = `${posX}% ${posY}%`;
+  const previewFrameClass =
+    previewAspect === 'square'
+      ? 'w-44 h-44 sm:w-48 sm:h-48'
+      : previewAspect === 'portrait'
+        ? 'w-32 h-44 sm:w-36 sm:h-48'
+        : 'w-60 h-40 sm:w-64 sm:h-44';
 
   return (
     <div
@@ -63,18 +73,42 @@ export function ImageCropModal({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-3 text-xs">
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold text-slate-500">
               <span>實際顯示範圍預覽</span>
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                {(
+                  [
+                    { id: 'square', label: '手機卡片 1:1' },
+                    { id: 'portrait', label: '直式對比 3:4' },
+                    { id: 'landscape', label: '橫式 4:3' }
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setPreviewAspect(mode.id)}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                      previewAspect === mode.id
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
               <span className="font-mono">{cssPosition}</span>
             </div>
-            <div
-              style={{
-                backgroundImage: `url("${imageUrl}")`,
-                backgroundPosition: cssPosition
-              }}
-              className="h-32 sm:h-40 w-full rounded-2xl border-2 border-slate-300 bg-slate-900 bg-cover"
-            />
+            <div className="w-full rounded-2xl bg-slate-100 border border-slate-200 py-2 flex items-center justify-center">
+              <div
+                style={{
+                  backgroundImage: `url("${imageUrl}")`,
+                  backgroundPosition: cssPosition
+                }}
+                className={`${previewFrameClass} rounded-xl border-2 border-slate-300 bg-slate-900 bg-cover transition-[width,height] duration-200`}
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
