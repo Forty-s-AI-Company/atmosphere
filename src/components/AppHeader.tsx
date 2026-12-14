@@ -26,7 +26,7 @@ export function AppHeader({
     <header className="relative min-h-13 shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 pt-[calc(0.375rem+env(safe-area-inset-top))] pb-1.5 flex items-center justify-between gap-2 z-30">
       <div className="flex items-center min-w-0">
         <h1 className="text-sm sm:text-base font-black text-slate-900 truncate">
-          空氣清淨機出風口實測見證
+          空氣品質檢測+
         </h1>
       </div>
 

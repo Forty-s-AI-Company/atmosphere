@@ -1,6 +1,6 @@
 {
-  "name": "空氣清淨機出風口實測見證資料庫",
-  "short_name": "實測資料庫",
+  "name": "空氣品質檢測+",
+  "short_name": "空氣品質檢測+",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",
