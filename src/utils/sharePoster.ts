@@ -813,7 +813,7 @@ export const generateSharePoster = async (
   // 左側 LINE 綠飾條
   fillRoundedRect(ctx, MARGIN_X + 24, cursorY + 34, 10, footerH - 68, 5, '#06c755');
 
-  const displayPartnerName = contact?.name?.trim() || '空氣品質檢測+ 分享夥伴';
+  const displayPartnerName = contact?.name?.trim() || '空氣品質檢測+ 分享者';
   const displayPartnerId = contact?.partnerId?.trim();
 
   ctx.textBaseline = 'top';
@@ -837,7 +837,7 @@ export const generateSharePoster = async (
   if (displayPartnerId) {
     ctx.font = `700 20px ${FONT_STACK}`;
     ctx.fillStyle = '#475569';
-    ctx.fillText(`專屬服務夥伴・編號 ${displayPartnerId}`, MARGIN_X + 54, cursorY + 132);
+    ctx.fillText(`專屬服務・編號 ${displayPartnerId}`, MARGIN_X + 54, cursorY + 132);
   }
 
   ctx.font = `700 20px ${FONT_STACK}`;
@@ -845,7 +845,7 @@ export const generateSharePoster = async (
   ctx.fillText(
     qrImg
       ? '長按或掃描右側永久 QR Code 立即加 LINE 好友'
-      : '歡迎聯繫實測分享夥伴預約現場檢測',
+      : '歡迎聯繫分享者預約現場檢測',
     MARGIN_X + 54,
     cursorY + 178
   );

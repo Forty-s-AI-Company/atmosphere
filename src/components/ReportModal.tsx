@@ -41,7 +41,6 @@ import {
   formatElapsedDuration
 } from '../utils/caseHelpers';
 import { readAndCompressImage } from '../utils/imageUpload';
-import { autoBlurFacesOnImageDataUrl } from '../utils/imagePrivacyBlur';
 import {
   recognizeInstrumentMetrics,
   type OcrScanTarget
@@ -175,6 +174,7 @@ function ImageUploadSlot({
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) onUploadFile(file);
+              e.target.value = '';
             }}
             className="hidden"
           />
@@ -278,7 +278,6 @@ export function ReportModal({
   const [showNoteEditor, setShowNoteEditor] = useState(false);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
   const [blurTarget, setBlurTarget] = useState<BlurTarget | null>(null);
-  const [autoBlurFaceOnUpload, setAutoBlurFaceOnUpload] = useState(true);
 
   useEffect(() => {
     return () => {
@@ -418,7 +417,6 @@ export function ReportModal({
         readAndCompressImage(file),
         extractPhotoMetadata(file)
       ]);
-      onSuccess(dataUrl);
 
       if (exifInfo.testDate || exifInfo.location || exifInfo.measuredAt) {
         const notices: string[] = [];
@@ -481,16 +479,11 @@ export function ReportModal({
         });
       }
 
-      if (autoBlurFaceOnUpload) {
-        void autoBlurFacesOnImageDataUrl(dataUrl)
-          .then((blurred) => {
-            if (blurred) {
-              onSuccess(blurred.dataUrl);
-              onNotify(`🛡️ 已自動模糊照片中的 ${blurred.faceCount} 張人臉`);
-            }
-          })
-          .catch(() => {});
-      }
+      // 仿 LINE 發送前編輯：選擇圖片後直接打開全螢幕模糊／馬賽克預覽，按右下角送出才套用
+      setBlurTarget({
+        imageUrl: dataUrl,
+        onApply: (finalUrl) => onSuccess(finalUrl)
+      });
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : '圖片處理失敗，請重新選擇'
@@ -520,66 +513,53 @@ export function ReportModal({
         })
       );
 
-      setForm((prev) => {
-        let nextCity = prev.city;
-        let nextDistrict = prev.district;
-        let nextTestDate = prev.testDate;
+      const applyProcessedPhotos = (
+        itemsToAdd: typeof processed
+      ) => {
+        setForm((prev) => {
+          let nextCity = prev.city;
+          let nextDistrict = prev.district;
+          let nextTestDate = prev.testDate;
 
-        for (const { exifInfo } of processed) {
-          if (exifInfo.testDate && !nextTestDate) {
-            nextTestDate = exifInfo.testDate;
-          }
-          if (exifInfo.location && !nextDistrict.trim()) {
-            nextCity = exifInfo.location.city;
-            nextDistrict = exifInfo.location.district;
-          }
-        }
-
-        return {
-          ...prev,
-          city: nextCity,
-          district: nextDistrict,
-          testDate: nextTestDate,
-          environmentPhotos: [
-            ...prev.environmentPhotos,
-            ...processed.map((p) => p.photo)
-          ]
-        };
-      });
-
-      onNotify(`🏠 已加入 ${processed.length} 張空間環境照`);
-
-      if (autoBlurFaceOnUpload) {
-        void Promise.all(
-          processed.map(async ({ photo }) => {
-            const blurred = await autoBlurFacesOnImageDataUrl(photo.img).catch(
-              () => null
-            );
-            return blurred
-              ? { id: photo.id, img: blurred.dataUrl, faceCount: blurred.faceCount }
-              : null;
-          })
-        ).then((results) => {
-          const updatedMap = new Map<string, string>();
-          let totalFaces = 0;
-          for (const item of results) {
-            if (item) {
-              updatedMap.set(item.id, item.img);
-              totalFaces += item.faceCount;
+          for (const { exifInfo } of itemsToAdd) {
+            if (exifInfo.testDate && !nextTestDate) {
+              nextTestDate = exifInfo.testDate;
+            }
+            if (exifInfo.location && !nextDistrict.trim()) {
+              nextCity = exifInfo.location.city;
+              nextDistrict = exifInfo.location.district;
             }
           }
-          if (updatedMap.size > 0) {
-            setForm((prev) => ({
-              ...prev,
-              environmentPhotos: prev.environmentPhotos.map((p) => {
-                const nextImg = updatedMap.get(p.id);
-                return nextImg ? { ...p, img: nextImg } : p;
-              })
-            }));
-            onNotify(`🛡️ 已自動模糊環境照中的 ${totalFaces} 張人臉`);
+
+          return {
+            ...prev,
+            city: nextCity,
+            district: nextDistrict,
+            testDate: nextTestDate,
+            environmentPhotos: [
+              ...prev.environmentPhotos,
+              ...itemsToAdd.map((p) => p.photo)
+            ]
+          };
+        });
+      };
+
+      if (processed.length === 1) {
+        const single = processed[0];
+        setBlurTarget({
+          imageUrl: single.photo.img,
+          onApply: (finalUrl) => {
+            applyProcessedPhotos([
+              { ...single, photo: { ...single.photo, img: finalUrl } }
+            ]);
+            onNotify('🏠 已加入空間環境照');
           }
         });
+        return;
       }
+
+      applyProcessedPhotos(processed);
+      onNotify(`🏠 已加入 ${processed.length} 張空間環境照，可點擊照片編輯模糊`);
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : '空間照片處理失敗，請重新選擇'
@@ -761,7 +741,7 @@ export function ReportModal({
             <div className="flex items-center gap-2 min-w-0">
               <PlusCircle className="w-4 h-4 text-emerald-400 shrink-0" />
               <span className="text-sm font-black truncate">
-                {isEditMode ? '編輯實測紀錄' : '夥伴現場實測回報'}
+                {isEditMode ? '編輯實測紀錄' : '現場實測回報'}
                 {currentPartner
                   ? `（${currentPartner.name}・${currentPartner.partnerId}）`
                   : ''}
@@ -861,23 +841,9 @@ export function ReportModal({
                     <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
                       <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>
-                        第二步：上傳實測圖片（可調整裁切、隱私模糊與放大看全圖）
+                        第二步：上傳實測圖片（選圖後可於右側工具列自動或手動模糊）
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setAutoBlurFaceOnUpload((prev) => !prev)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-black border flex items-center gap-1 transition ${
-                        autoBlurFaceOnUpload
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                          : 'bg-slate-100 text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>
-                        上傳自動模糊人臉：{autoBlurFaceOnUpload ? '開啟' : '關閉'}
-                      </span>
-                    </button>
                   </div>
 
                   <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto">

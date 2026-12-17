@@ -328,7 +328,7 @@ export default function App() {
     setPendingAddAfterAuth(false);
     setPendingNoteCaseAfterAuth(item);
     setAuthInitialTab('login');
-    setAuthPromptNotice('請先登入夥伴帳號，即可查看現場筆記與詳細時間紀錄');
+    setAuthPromptNotice('請先登入帳號，即可查看現場筆記與詳細時間紀錄');
     setShowAuthModal(true);
   };
 
@@ -408,7 +408,7 @@ export default function App() {
       setPendingModuleAfterAuth(null);
       enterModule(targetModule, 'push');
     }
-    showToast('👀 目前為訪客瀏覽模式（部分功能需登入夥伴帳號）');
+    showToast('👀 目前為訪客瀏覽模式（部分功能需登入帳號）');
   };
 
   const handleClickAdd = () => {
@@ -420,7 +420,7 @@ export default function App() {
     setPendingModuleAfterAuth(null);
     setPendingNoteCaseAfterAuth(null);
     setPendingAddAfterAuth(true);
-    setAuthPromptNotice('請先登入或註冊夥伴帳號，即可發布實測紀錄');
+    setAuthPromptNotice('請先登入或註冊帳號，即可發布實測紀錄');
     setAuthInitialTab(
       partnerAuth.hasRegisteredAccounts() ? 'login' : 'register'
     );
@@ -540,7 +540,7 @@ export default function App() {
           setSharedPartnerContact(null);
         }
         syncBrowserPortalLocation(nextModule, nextPartnerId, 'replace');
-        showToast('👋 已登出夥伴帳號，目前切換為訪客瀏覽模式');
+        showToast('👋 已登出帳號，目前切換為訪客瀏覽模式');
       }}
       onSelectViewport={(mode) => {
         viewport.selectViewport(mode);

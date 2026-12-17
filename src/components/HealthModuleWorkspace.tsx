@@ -11,14 +11,6 @@ import {
 import { DATABASE_MODULES } from '../constants/modules';
 import type { CaseReporter, PartnerProfile } from '../types/auth';
 import { readAndCompressImage } from '../utils/imageUpload';
-import {
-  buildBlurredSourceCanvas,
-  compositePrivacyBlur,
-  exportCanvasAsJpegDataUrl,
-  loadSourceCanvas,
-  paintAutoFaceMask,
-  paintAutoPersonMask
-} from '../utils/imagePrivacyBlur';
 import { ImageBlurModal } from './ImageBlurModal';
 import { ModuleSwitcherButton } from './ModuleSwitcherButton';
 
@@ -68,7 +60,7 @@ const SAMPLE_SUMMARIES = {
       period: '第 1 週 → 第 12 週',
       beforeValue: '66.2 kg（腰圍 86 cm）',
       afterValue: '59.8 kg（腰圍 77 cm）',
-      privacyNote: '訪客僅見公開範例摘要，個人追蹤明細需夥伴登入'
+      privacyNote: '訪客僅見公開範例摘要，個人追蹤明細需會員登入'
     }
   ]
 } as const;
@@ -90,52 +82,20 @@ export function HealthModuleWorkspace({
     moduleId === 'bp' ? 'text-rose-700' : 'text-indigo-700';
 
   const [demoPhotoUrl, setDemoPhotoUrl] = useState<string>('');
-  const [isProcessingDemo, setIsProcessingDemo] = useState(false);
-  const [autoMode, setAutoMode] = useState<'person' | 'face'>('person');
-  const [showBlurModal, setShowBlurModal] = useState(false);
+  const [pendingBlurUrl, setPendingBlurUrl] = useState<string | null>(null);
 
   const handleUploadDemoPhoto = async (file: File) => {
     if (!isAuthenticated) {
       onOpenAuth();
       return;
     }
-    setIsProcessingDemo(true);
     try {
       const compressed = await readAndCompressImage(file);
-      const sourceCanvas = await loadSourceCanvas(compressed);
-      const maskCanvas = document.createElement('canvas');
-      maskCanvas.width = sourceCanvas.width;
-      maskCanvas.height = sourceCanvas.height;
-
-      let detected = false;
-      if (autoMode === 'person') {
-        const ratio = await paintAutoPersonMask(sourceCanvas, maskCanvas);
-        detected = ratio > 0.002;
-      } else {
-        const faces = await paintAutoFaceMask(sourceCanvas, maskCanvas);
-        detected = faces > 0;
-      }
-
-      if (detected) {
-        const blurred = buildBlurredSourceCanvas(sourceCanvas, 'blur', 7);
-        const outCanvas = document.createElement('canvas');
-        compositePrivacyBlur(outCanvas, sourceCanvas, blurred, maskCanvas);
-        setDemoPhotoUrl(exportCanvasAsJpegDataUrl(outCanvas));
-        onNotify(
-          autoMode === 'person'
-            ? '🛡️ 已自動偵測人體並完成模糊遮蔽'
-            : '🛡️ 已自動偵測人臉並完成模糊遮蔽'
-        );
-      } else {
-        setDemoPhotoUrl(compressed);
-        onNotify('ℹ️ 未自動偵測到明顯人像，可點「進階塗抹微調」手動遮蔽');
-      }
+      setPendingBlurUrl(compressed);
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : '圖片處理失敗，請重新選擇'
       );
-    } finally {
-      setIsProcessingDemo(false);
     }
   };
 
@@ -168,12 +128,12 @@ export function HealthModuleWorkspace({
             aria-label={
               currentPartner
                 ? `帳號與設定（${currentPartner.name}）`
-                : '夥伴登入 / 註冊'
+                : '登入 / 註冊'
             }
             title={
               currentPartner
                 ? `${currentPartner.name}（點擊開啟帳號設定）`
-                : '夥伴登入 / 註冊'
+                : '登入 / 註冊'
             }
             className={`relative w-9 h-9 rounded-full flex items-center justify-center border transition shrink-0 ${
               isAuthenticated
@@ -219,7 +179,7 @@ export function HealthModuleWorkspace({
               <div className="flex items-center gap-2 font-bold text-emerald-950">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>
-                  已登入夥伴帳號（{currentPartner?.name}），可使用上傳自動人體模糊與進階編輯功能。
+                  已登入會員帳號（{currentPartner?.name}），可使用上傳自動人體模糊與進階編輯功能。
                 </span>
               </div>
               <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-[10px] font-black text-emerald-700">
@@ -234,39 +194,12 @@ export function HealthModuleWorkspace({
               <div>
                 <h2 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-1.5">
                   <Sparkles className={`w-4 h-4 ${accentTextClass}`} />
-                  <span>健康照片隱私自動模糊（前端去識別化）</span>
+                  <span>健康照片隱私模糊上傳測試</span>
                 </h2>
                 <p className="text-[11px] font-bold text-slate-500 mt-0.5">
-                  上傳圖片時自動偵測人體／人臉進行模糊並移除 EXIF，確認遮蔽後才會儲存。
+                  選圖後於右側工具列選擇自動人臉／自動人體或手動塗抹模糊，按右下角送出確認。
                 </p>
               </div>
-
-              {isAuthenticated && (
-                <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-[11px] font-black">
-                  <button
-                    type="button"
-                    onClick={() => setAutoMode('person')}
-                    className={`px-2.5 py-1 rounded-lg transition ${
-                      autoMode === 'person'
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    自動全身人體
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAutoMode('face')}
-                    className={`px-2.5 py-1 rounded-lg transition ${
-                      autoMode === 'face'
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    僅模糊人臉
-                  </button>
-                </div>
-              )}
             </div>
 
             {!isAuthenticated ? (
@@ -276,7 +209,7 @@ export function HealthModuleWorkspace({
                 className="w-full py-6 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 flex flex-col items-center justify-center gap-2 text-xs font-black text-slate-600 transition"
               >
                 <Lock className="w-5 h-5 text-slate-400" />
-                <span>此功能僅限已登入夥伴使用（點擊登入／註冊）</span>
+                <span>此功能僅限已登入會員使用（點擊登入／註冊）</span>
               </button>
             ) : !demoPhotoUrl ? (
               <label className="w-full py-7 rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 hover:bg-emerald-50 flex flex-col items-center justify-center gap-2 cursor-pointer transition text-xs">
@@ -284,9 +217,7 @@ export function HealthModuleWorkspace({
                   <Upload className="w-5 h-5" />
                 </span>
                 <span className="font-black text-slate-900">
-                  {isProcessingDemo
-                    ? 'AI 偵測並進行隱私模糊中...'
-                    : `選擇一張${meta.shortTitle}照片試用自動模糊`}
+                  {`選擇一張${meta.shortTitle}照片`}
                 </span>
                 <span className="text-[11px] font-bold text-slate-500">
                   全程於您的裝置本機完成，原始未打碼照片不會上傳
@@ -294,7 +225,6 @@ export function HealthModuleWorkspace({
                 <input
                   type="file"
                   accept="image/*"
-                  disabled={isProcessingDemo}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) void handleUploadDemoPhoto(file);
@@ -322,11 +252,11 @@ export function HealthModuleWorkspace({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowBlurModal(true)}
+                    onClick={() => setPendingBlurUrl(demoPhotoUrl)}
                     className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center gap-1.5"
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    <span>進階塗抹／橡皮擦微調</span>
+                    <span>編輯模糊</span>
                   </button>
                 </div>
               </div>
@@ -394,11 +324,11 @@ export function HealthModuleWorkspace({
         </div>
       </main>
 
-      {showBlurModal && demoPhotoUrl && (
+      {pendingBlurUrl && (
         <ImageBlurModal
-          imageUrl={demoPhotoUrl}
+          imageUrl={pendingBlurUrl}
           onApply={(blurredDataUrl) => setDemoPhotoUrl(blurredDataUrl)}
-          onClose={() => setShowBlurModal(false)}
+          onClose={() => setPendingBlurUrl(null)}
         />
       )}
     </div>

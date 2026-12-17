@@ -220,9 +220,9 @@ export function SettingsModal({
           </div>
 
           <div className="flex-1 min-h-0 p-4 space-y-4 text-xs overflow-y-auto">
-            {/* 夥伴帳號狀態與專屬分享連結 */}
+            {/* 會員帳號狀態與專屬分享連結 */}
             <div className="space-y-2">
-              <div className="font-black text-slate-800">夥伴帳號</div>
+              <div className="font-black text-slate-800">會員帳號</div>
               {currentPartner ? (
                 <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -340,7 +340,7 @@ export function SettingsModal({
                       className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center justify-center gap-1.5 transition"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
-                      <span>夥伴註冊</span>
+                      <span>註冊</span>
                     </button>
                     <button
                       type="button"
@@ -351,7 +351,7 @@ export function SettingsModal({
                       className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black flex items-center justify-center gap-1.5 transition"
                     >
                       <LogIn className="w-3.5 h-3.5" />
-                      <span>夥伴登入</span>
+                      <span>登入</span>
                     </button>
                   </div>
                 </div>

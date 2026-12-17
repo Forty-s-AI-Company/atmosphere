@@ -613,7 +613,7 @@ export function CaseCard({
               title={
                 canViewNotes
                   ? '查看現場筆記與備註'
-                  : '登入夥伴帳號後可查看實測備註'
+                  : '登入帳號後可查看實測備註'
               }
               className="min-h-[36px] lg:min-h-[42px] px-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center justify-center gap-0.5 shrink-0 transition"
             >

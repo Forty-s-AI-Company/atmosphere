@@ -224,7 +224,7 @@ export function HeaderMenuPopover({
                 onClose();
                 onOpenAuth();
               }}
-              aria-label="夥伴登入或註冊"
+              aria-label="登入或註冊"
               className="w-full px-2.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-[0.99] border border-sky-200 flex items-center gap-2.5 transition"
             >
               <span className="w-9 h-9 rounded-full bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -232,7 +232,7 @@ export function HeaderMenuPopover({
               </span>
               <span className="min-w-0 flex-1 text-left">
                 <span className="block text-xs font-black text-slate-900">
-                  夥伴登入 / 註冊
+                  登入 / 註冊
                 </span>
                 <span className="block text-[11px] font-bold text-sky-700">
                   解鎖備註檢視、回報與管理

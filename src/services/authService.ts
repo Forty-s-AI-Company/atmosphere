@@ -181,10 +181,10 @@ const validateRegisterInput = (input: RegisterPartnerInput) => {
     throw new Error('團隊邀請碼格式不正確');
   }
   if (!name) {
-    throw new Error('請輸入夥伴姓名');
+    throw new Error('請輸入姓名');
   }
   if (!/^[A-Z0-9_-]{2,32}$/.test(partnerId)) {
-    throw new Error('夥伴編號請輸入 2～32 碼英數字（可含 - 或 _）');
+    throw new Error('會員編號請輸入 2～32 碼英數字（可含 - 或 _）');
   }
   if (input.password.length < 6) {
     throw new Error('密碼長度至少需 6 個字元');
@@ -227,12 +227,12 @@ export const registerPartner = async (
     ?.trim()
     .toUpperCase();
   if (devInviteCode && inviteCode !== devInviteCode) {
-    throw new Error('團隊邀請碼無效，請向推薦夥伴索取最新邀請碼');
+    throw new Error('團隊邀請碼無效，請索取最新邀請碼');
   }
 
   const existing = readStoredPartners();
   if (existing.some((p) => p.partnerId === partnerId)) {
-    throw new Error(`夥伴編號「${partnerId}」已被註冊，請直接登入或更換編號`);
+    throw new Error(`會員編號「${partnerId}」已被註冊，請直接登入或更換編號`);
   }
 
   const salt = generateSalt();
@@ -258,7 +258,7 @@ export const loginPartner = async (
 ): Promise<PartnerProfile> => {
   const partnerId = normalizePartnerId(input.partnerId);
   if (!partnerId || !input.password) {
-    throw new Error('請輸入夥伴編號與密碼');
+    throw new Error('請輸入會員編號與密碼');
   }
 
   if (isSupabaseConfigured && supabase) {
@@ -268,7 +268,7 @@ export const loginPartner = async (
     });
 
     if (error) {
-      throw new Error(error.message || '登入失敗，請確認夥伴編號與密碼');
+      throw new Error(error.message || '登入失敗，請確認會員編號與密碼');
     }
 
     const result = data as { profile: PartnerProfile; sessionToken: string };
@@ -279,7 +279,7 @@ export const loginPartner = async (
   const existing = readStoredPartners();
   const matched = existing.find((p) => p.partnerId === partnerId);
   if (!matched) {
-    throw new Error('查無此夥伴編號，請先註冊或確認編號是否正確');
+    throw new Error('查無此會員編號，請先註冊或確認編號是否正確');
   }
 
   const attemptHash = await hashPassword(input.password, matched.salt);
@@ -348,7 +348,7 @@ export const updatePartnerLineUrl = async (
   if (isSupabaseConfigured && supabase) {
     const token = getCurrentSessionToken();
     if (!token) {
-      throw new Error('請先登入夥伴帳號');
+      throw new Error('請先登入帳號');
     }
 
     const { data, error } = await supabase.rpc('update_partner_line_url', {
@@ -373,7 +373,7 @@ export const updatePartnerLineUrl = async (
 
   const session = readStoredSession();
   if (!session) {
-    throw new Error('請先登入夥伴帳號');
+    throw new Error('請先登入帳號');
   }
 
   const existing = readStoredPartners();

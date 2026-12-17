@@ -233,7 +233,7 @@ export const createCloudCase = async (
 
   const token = getCurrentSessionToken();
   if (!token) {
-    throw new Error('請先登入夥伴帳號再發布實測紀錄');
+    throw new Error('請先登入帳號再發布實測紀錄');
   }
 
   const preparedCase = await uploadCaseMedia(newCase);
@@ -258,7 +258,7 @@ export const updateCloudCase = async (
 
   const token = getCurrentSessionToken();
   if (!token) {
-    throw new Error('請先登入夥伴帳號再編輯實測紀錄');
+    throw new Error('請先登入帳號再編輯實測紀錄');
   }
 
   const preparedCase = await uploadCaseMedia(updatedCase);
@@ -285,7 +285,7 @@ export const deleteCloudCase = async (caseId: string): Promise<boolean> => {
 
   const token = getCurrentSessionToken();
   if (!token) {
-    throw new Error('請先登入夥伴帳號再進行刪除');
+    throw new Error('請先登入帳號再進行刪除');
   }
 
   const { data, error } = await supabase.rpc('delete_air_case', {

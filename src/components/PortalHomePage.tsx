@@ -60,12 +60,12 @@ export function PortalHomePage({
           aria-label={
             currentPartner
               ? `帳號與設定（${currentPartner.name}）`
-              : '夥伴登入 / 註冊'
+              : '登入 / 註冊'
           }
           title={
             currentPartner
               ? `${currentPartner.name}（點擊開啟帳號設定）`
-              : '夥伴登入 / 註冊'
+              : '登入 / 註冊'
           }
           className={`relative w-10 h-10 rounded-full flex items-center justify-center border transition shrink-0 ${
             isAuthenticated
@@ -91,7 +91,7 @@ export function PortalHomePage({
           {activeLineContact && !currentPartner && (
             <div className="shrink-0 rounded-2xl bg-white border border-slate-200 px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
               <span className="font-bold text-slate-700 truncate">
-                推薦夥伴：{activeLineContact.name}
+                推薦人：{activeLineContact.name}
               </span>
               {activeLineContact.lineUrl && (
                 <a
