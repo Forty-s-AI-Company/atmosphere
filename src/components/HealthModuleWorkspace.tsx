@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
-  ArrowLeft,
   Crown,
+  Home,
   Lock,
   ShieldCheck,
   Sparkles,
@@ -104,19 +104,20 @@ export function HealthModuleWorkspace({
       {/* 頂部導覽 */}
       <header className="relative shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 pt-[calc(0.375rem+env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2 z-30">
         <div className="flex items-center gap-2 min-w-0">
-          {!isAuthenticated && (
+          {isAdmin && (
             <button
               type="button"
               onClick={onBackToPortal}
-              className="min-h-[34px] px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-black flex items-center gap-1 shrink-0 transition"
+              aria-label="回首頁"
+              title="回首頁"
+              className="min-h-[34px] w-[34px] rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 flex items-center justify-center shrink-0 transition"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>首頁</span>
+              <Home className="w-4 h-4" />
             </button>
           )}
           <ModuleSwitcherButton
             currentModuleId={moduleId}
-            isAuthenticated={isAuthenticated}
+            canSwitchModules={isAdmin}
             onOpenSwitcher={onOpenModuleSwitcher}
           />
         </div>

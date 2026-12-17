@@ -630,7 +630,7 @@ export default function App() {
   );
 
   const moduleSwitcherNode = showModuleSwitcher &&
-    partnerAuth.isAuthenticated &&
+    partnerAuth.isAdmin &&
     activeModule !== null && (
       <ModuleSwitcherModal
         currentModuleId={activeModule}
@@ -737,10 +737,12 @@ export default function App() {
                   hasLineContact={Boolean(activeLineContact?.lineUrl)}
                   activeFilterCount={airCases.activeFilterCount}
                   forceLandscape={viewport.forceLandscape}
+                  currentPartner={partnerAuth.currentPartner}
+                  isAdmin={partnerAuth.isAdmin}
                   titleSlot={
                     <ModuleSwitcherButton
                       currentModuleId="air"
-                      isAuthenticated={partnerAuth.isAuthenticated}
+                      canSwitchModules={partnerAuth.isAdmin}
                       onOpenSwitcher={() => {
                         setMenuOpen(false);
                         setFilterPopoverOpen(false);
@@ -749,8 +751,18 @@ export default function App() {
                     />
                   }
                   onBackToPortal={
-                    !partnerAuth.isAuthenticated ? handleBackToPortal : undefined
+                    partnerAuth.isAdmin ? handleBackToPortal : undefined
                   }
+                  onAccountClick={() => {
+                    setShowModuleSwitcher(false);
+                    setFilterPopoverOpen(false);
+                    setMenuOpen(false);
+                    if (partnerAuth.currentPartner) {
+                      setShowSettingsModal(true);
+                    } else {
+                      handleOpenAuthFromSettings('login');
+                    }
+                  }}
                   onToggleMenu={() => {
                     setShowModuleSwitcher(false);
                     setFilterPopoverOpen(false);
@@ -794,7 +806,9 @@ export default function App() {
                         onAddReport={handleClickAdd}
                         onOpenAuth={() => handleOpenAuthFromSettings('login')}
                         onOpenSettings={() => setShowSettingsModal(true)}
-                        onBackToPortal={handleBackToPortal}
+                        onBackToPortal={
+                          partnerAuth.isAdmin ? handleBackToPortal : undefined
+                        }
                         onClose={() => setMenuOpen(false)}
                       />
                     )

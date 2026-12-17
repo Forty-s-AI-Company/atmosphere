@@ -1,13 +1,17 @@
-import { ArrowLeft, Menu, X } from 'lucide-react';
+import { Crown, Home, Menu, User, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { PartnerProfile } from '../types/auth';
 
 interface AppHeaderProps {
   menuOpen: boolean;
   hasLineContact: boolean;
   activeFilterCount: number;
   forceLandscape: boolean;
+  currentPartner: PartnerProfile | null;
+  isAdmin?: boolean;
   titleSlot?: ReactNode;
   onBackToPortal?: () => void;
+  onAccountClick: () => void;
   onToggleMenu: () => void;
   onExitLandscape: () => void;
   filterPopoverSlot?: ReactNode;
@@ -19,8 +23,11 @@ export function AppHeader({
   hasLineContact,
   activeFilterCount,
   forceLandscape,
+  currentPartner,
+  isAdmin = false,
   titleSlot,
   onBackToPortal,
+  onAccountClick,
   onToggleMenu,
   onExitLandscape,
   filterPopoverSlot,
@@ -33,12 +40,11 @@ export function AppHeader({
           <button
             type="button"
             onClick={onBackToPortal}
-            aria-label="返回資料庫入口首頁"
-            title="返回資料庫入口首頁"
-            className="min-h-[32px] px-2 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-black flex items-center gap-1 shrink-0 transition"
+            aria-label="回首頁"
+            title="回首頁"
+            className="min-h-[36px] min-w-[36px] px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 flex items-center justify-center shrink-0 transition shadow-xs"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>首頁</span>
+            <Home className="w-4 h-4" />
           </button>
         )}
         {titleSlot ?? (
@@ -59,6 +65,44 @@ export function AppHeader({
             <span>退出橫向</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={onAccountClick}
+          aria-label={
+            currentPartner
+              ? `帳號狀態（${currentPartner.name}）`
+              : '登入 / 註冊'
+          }
+          title={
+            currentPartner
+              ? `${currentPartner.name}（${currentPartner.partnerId}）— 點擊查看帳號狀態`
+              : '登入 / 註冊'
+          }
+          className={`relative min-h-[36px] min-w-[36px] px-2 py-1.5 rounded-xl flex items-center justify-center border transition shadow-xs shrink-0 ${
+            currentPartner
+              ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-800'
+              : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+          }`}
+        >
+          <User className="w-4 h-4" />
+          {currentPartner && (
+            <span
+              aria-hidden="true"
+              className={`absolute -top-1 -right-1 w-4 h-4 rounded-full border-2 border-white flex items-center justify-center shadow-xs ${
+                isAdmin
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'bg-emerald-500 text-white'
+              }`}
+            >
+              {isAdmin ? (
+                <Crown className="w-2.5 h-2.5 fill-slate-950" />
+              ) : (
+                <span className="w-1.5 h-1.5 rounded-full bg-white" />
+              )}
+            </span>
+          )}
+        </button>
 
         <button
           type="button"

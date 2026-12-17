@@ -6,7 +6,7 @@ import {
 
 interface ModuleSwitcherButtonProps {
   currentModuleId: DatabaseModuleId;
-  isAuthenticated: boolean;
+  canSwitchModules: boolean;
   onOpenSwitcher: () => void;
 }
 
@@ -27,13 +27,13 @@ const MODULE_BADGE_COLORS: Record<DatabaseModuleId, string> = {
  */
 export function ModuleSwitcherButton({
   currentModuleId,
-  isAuthenticated,
+  canSwitchModules,
   onOpenSwitcher
 }: ModuleSwitcherButtonProps) {
   const currentMeta = DATABASE_MODULES[currentModuleId];
   const CurrentIcon = MODULE_ICONS[currentModuleId];
 
-  if (!isAuthenticated) {
+  if (!canSwitchModules) {
     return (
       <div className="flex items-center gap-2 min-w-0">
         {currentModuleId !== 'air' && (
