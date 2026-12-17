@@ -147,13 +147,15 @@ export function AuthModal({
               activeTab === 'login' ? 'justify-center py-4' : 'py-2'
             }`}
           >
-            {/* 品牌標題（純文字識別，避免第三方 Logo 誤判風險） */}
-            <div className="text-center mb-7 sm:mb-8">
-              <div className="text-2xl sm:text-3xl font-black tracking-tight text-[#0f3563]">
+            {/* 品牌 Logo 與副標題（無背景透明去背圖） */}
+            <div className="text-center mb-5 sm:mb-6">
+              <img
+                src="/lohas-logo.png"
+                alt="Life Hope 樂活團隊檢測+"
+                className="h-20 sm:h-24 w-auto object-contain mx-auto select-none"
+              />
+              <div className="mt-2 text-sm sm:text-base font-extrabold tracking-wide text-[#0f3563]">
                 樂活團隊檢測+
-              </div>
-              <div className="mt-1.5 text-xs sm:text-sm font-bold text-slate-500">
-                {activeTab === 'login' ? '會員帳號登入' : '註冊新會員帳號'}
               </div>
             </div>
 
