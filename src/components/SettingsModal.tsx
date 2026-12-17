@@ -518,34 +518,36 @@ export function SettingsModal({
               </div>
             )}
 
-            {/* 資料維護 */}
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-black text-slate-800">資料庫管理</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    cloudReady
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-amber-50 text-amber-800 border border-amber-200'
-                  }`}
-                >
-                  {cloudReady ? 'Supabase 雲端同步中' : '本機暫存模式'}
-                </span>
+            {/* 資料維護（僅系統管理員可見） */}
+            {isAdmin && (
+              <div className="pt-3 border-t border-slate-100 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-slate-800">資料庫管理</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      cloudReady
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                    }`}
+                  >
+                    {cloudReady ? 'Supabase 雲端同步中' : '本機暫存模式'}
+                  </span>
+                </div>
+                {showResetSampleButton && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetDefaultCases();
+                      onClose();
+                    }}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>還原預設示範資料庫</span>
+                  </button>
+                )}
               </div>
-              {showResetSampleButton && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetDefaultCases();
-                    onClose();
-                  }}
-                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center gap-1.5 transition"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>還原預設示範資料庫</span>
-                </button>
-              )}
-            </div>
+            )}
           </div>
         </div>
       </div>

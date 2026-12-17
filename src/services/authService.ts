@@ -183,8 +183,8 @@ const validateRegisterInput = (input: RegisterPartnerInput) => {
   if (!name) {
     throw new Error('請輸入姓名');
   }
-  if (!/^[A-Z0-9_-]{2,32}$/.test(partnerId)) {
-    throw new Error('會員編號請輸入 2～32 碼英數字（可含 - 或 _）');
+  if (!/^\d{2,32}$/.test(partnerId)) {
+    throw new Error('會員編號請輸入 2～32 碼純數字');
   }
   if (input.password.length < 6) {
     throw new Error('密碼長度至少需 6 個字元');

@@ -254,7 +254,7 @@ export function AuthModal({
                   {recoveryHint && (
                     <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600 font-medium leading-relaxed">
                       {recoveryHint === 'id'
-                        ? '會員編號為您註冊時自訂之英數字編號（例：TW102488），若遺忘請聯繫您的推薦人或系統管理員協助查詢。'
+                        ? '會員編號為您註冊時設定之數字編號（例：102488），若遺忘請聯繫您的推薦人或系統管理員協助查詢。'
                         : '目前採離線雜湊驗證無法直接寄發重設信，若忘記密碼請聯繫系統管理員為您重設帳號密碼。'}
                     </div>
                   )}
@@ -335,7 +335,9 @@ export function AuthModal({
                       className="w-full h-11 rounded-xl border border-slate-400/90 focus:border-slate-900 px-3.5 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 bg-white outline-none transition"
                     />
                     <input
-                      type="text"
+                      type="number"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       name="registerPartnerId"
                       autoComplete="off"
                       required
@@ -347,8 +349,8 @@ export function AuthModal({
                           partnerId: e.target.value
                         })
                       }
-                      placeholder="會員編號（例：TW102488）*"
-                      className="w-full h-11 rounded-xl border border-slate-400/90 focus:border-slate-900 px-3.5 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 bg-white uppercase outline-none transition"
+                      placeholder="會員編號（例：102488）*"
+                      className="w-full h-11 rounded-xl border border-slate-400/90 focus:border-slate-900 px-3.5 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 bg-white outline-none transition [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
 
